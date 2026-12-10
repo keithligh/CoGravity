@@ -957,14 +957,14 @@ code {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .footer-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
   min-width: 0;
 }
@@ -1011,10 +1011,31 @@ code {
   color: var(--text-muted);
 }
 
+.footer-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
 .legal-link {
   font-size: 12px;
   color: var(--text-soft);
   white-space: nowrap;
+  text-decoration: none;
+  padding-inline: 8px;
+}
+
+.github-footer-link {
+  color: #cbd5f5;
+}
+
+.github-footer-link:hover {
+  color: #ffffff;
+}
+
+.github-icon {
+  flex: 0 0 auto;
 }
 
 /* Fixed Bottom-Right Toast Feedback */
@@ -1433,6 +1454,21 @@ code {
 .meta-linkedin-link {
   color: #c7d2fe;
   white-space: nowrap;
+  text-decoration: none;
+}
+
+.about-security-block {
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.about-security-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  max-width: 66ch;
+  text-wrap: pretty;
 }
 
 /* Terms Gate & Viewer */
@@ -1495,6 +1531,27 @@ code {
   color: var(--text-soft);
   max-width: 64ch;
   text-wrap: pretty;
+}
+
+.terms-source-row {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.terms-source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #c7d2fe;
+  text-decoration: none;
+  transition: color 0.15s var(--ease-out);
+}
+
+.terms-source-link:hover {
+  color: #ffffff;
 }
 
 .terms-clauses-block {
@@ -1584,12 +1641,12 @@ code {
 
 @media (max-width: 760px) {
   .toolbar-inner {
-    padding: 8px 14px;
+    padding: 8px 16px;
     flex-wrap: wrap;
   }
 
   .main-stage {
-    padding: 14px 14px 18px;
+    padding: 14px 16px 18px;
   }
 
   .steps-strip {
@@ -1622,7 +1679,7 @@ code {
   }
 
   .footer-inner {
-    padding: 10px 14px;
+    padding: 10px 16px;
   }
 
   .creator-credit-pill {

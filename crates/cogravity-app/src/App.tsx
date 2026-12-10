@@ -111,6 +111,9 @@ const DEFAULT_THEMES: SpaceThemePreset[] = [
 /** Browser-preview & hover-tooltip mirror of canonical `cogravity_core::CREATOR_LINKEDIN_URL`. */
 const CREATOR_LINKEDIN_URL = "https://www.linkedin.com/in/keithlihk/";
 
+/** Browser-preview & hover-tooltip mirror of canonical `cogravity_core::OFFICIAL_GITHUB_REPO_URL`. */
+const OFFICIAL_GITHUB_REPO_URL = "https://github.com/keithligh/CoGravity";
+
 function isTauriRuntime(): boolean {
   return (
     typeof window !== "undefined" &&
@@ -392,6 +395,21 @@ function IconLinkedIn() {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+    </svg>
+  );
+}
+
+function IconGitHub() {
+  return (
+    <svg
+      className="github-icon"
+      width="13"
+      height="13"
+      viewBox="0 0 16 16"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M8 0.5C3.86 0.5 0.5 3.86 0.5 8c0 3.31 2.15 6.12 5.13 7.11.38.07.52-.16.52-.36 0-.18-.01-.77-.01-1.4-2.09.45-2.53-.89-2.53-.89-.34-.87-.83-1.1-.83-1.1-.68-.46.05-.45.05-.45.75.05 1.15.77 1.15.77.67 1.14 1.75.81 2.18.62.07-.48.26-.81.47-1-1.67-.19-3.42-.83-3.42-3.71 0-.82.29-1.49.77-2.01-.08-.19-.33-.96.07-1.99 0 0 .63-.2 2.06.77a7.17 7.17 0 0 1 3.76 0c1.43-.97 2.06-.77 2.06-.77.4 1.03.15 1.8.07 1.99.48.52.77 1.19.77 2.01 0 2.89-1.76 3.52-3.43 3.71.27.23.51.69.51 1.39 0 1-.01 1.81-.01 2.06 0 .2.14.43.52.36A7.502 7.502 0 0 0 15.5 8C15.5 3.86 12.14 0.5 8 0.5Z" />
     </svg>
   );
 }
@@ -1120,6 +1138,27 @@ export default function App() {
     window.open(CREATOR_LINKEDIN_URL, "_blank", "noopener,noreferrer");
   }
 
+  async function handleOpenOfficialGithub(e: ReactMouseEvent<HTMLAnchorElement>) {
+    e.preventDefault();
+    if (desktopBridge) {
+      try {
+        await invoke("open_official_github");
+      } catch (err) {
+        const lang = uiLanguageRef.current;
+        const text = MESSAGES[lang].noticeOpenGithubFailed(
+          localizeBackendError(String(err), lang),
+        );
+        if (showGuide || showSettings || termsModalOpen) {
+          setModalError(text);
+        } else {
+          setNotice({ kind: "error", text });
+        }
+      }
+      return;
+    }
+    window.open(OFFICIAL_GITHUB_REPO_URL, "_blank", "noopener,noreferrer");
+  }
+
   return (
     <div className="app-shell">
       {!initialLoaded && (
@@ -1677,13 +1716,33 @@ export default function App() {
                 </a>
                 <span className="footer-disclaimer-copy">{t.footerDisclaimerText}</span>
               </div>
-              <button
-                type="button"
-                className="btn-ghost legal-link"
-                onClick={openTermsViewer}
-              >
-                {t.viewTermsButton}
-              </button>
+              <div className="footer-right">
+                <a
+                  href={OFFICIAL_GITHUB_REPO_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-ghost legal-link github-footer-link"
+                  aria-label={t.officialGithubAria}
+                  title={OFFICIAL_GITHUB_REPO_URL}
+                  onClick={(e) => void handleOpenOfficialGithub(e)}
+                  onAuxClick={(e) => {
+                    if (e.button === 1) void handleOpenOfficialGithub(e);
+                  }}
+                >
+                  <IconGitHub />
+                  <span>{t.officialGithubLink}</span>
+                  <span className="credit-arrow" aria-hidden="true">
+                    ↗
+                  </span>
+                </a>
+                <button
+                  type="button"
+                  className="btn-ghost legal-link"
+                  onClick={openTermsViewer}
+                >
+                  {t.viewTermsButton}
+                </button>
+              </div>
             </div>
           </footer>
         </>
@@ -2187,6 +2246,25 @@ export default function App() {
                 <span className="meta-key">{t.metaVersionLabel}</span>
                 <code className="tabular">v{dashboard.appVersion}</code>
 
+                <span className="meta-key">{t.metaSourceLabel}</span>
+                <div className="meta-creator-line">
+                  <code title={OFFICIAL_GITHUB_REPO_URL}>{t.metaSourceValue}</code>
+                  <a
+                    href={OFFICIAL_GITHUB_REPO_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-ghost meta-linkedin-link"
+                    aria-label={t.officialGithubAria}
+                    title={OFFICIAL_GITHUB_REPO_URL}
+                    onClick={(e) => void handleOpenOfficialGithub(e)}
+                    onAuxClick={(e) => {
+                      if (e.button === 1) void handleOpenOfficialGithub(e);
+                    }}
+                  >
+                    {t.verifyOnGithubAction} ↗
+                  </a>
+                </div>
+
                 <span className="meta-key">{t.metaCreatorLabel}</span>
                 <div className="meta-creator-line">
                   <code title={t.metaCreatorValue}>{t.metaCreatorValue}</code>
@@ -2205,6 +2283,10 @@ export default function App() {
                     {t.followLinkedinAction} ↗
                   </a>
                 </div>
+              </div>
+
+              <div className="about-security-block">
+                <p className="about-security-note">{t.officialSourceSecurityNote}</p>
               </div>
             </div>
 
@@ -2299,6 +2381,28 @@ export default function App() {
                     <li key={idx}>{item}</li>
                   ))}
                 </ul>
+                <div className="terms-source-row">
+                  <a
+                    href={OFFICIAL_GITHUB_REPO_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="terms-source-link"
+                    aria-label={t.officialGithubAria}
+                    title={OFFICIAL_GITHUB_REPO_URL}
+                    onClick={(e) => void handleOpenOfficialGithub(e)}
+                    onAuxClick={(e) => {
+                      if (e.button === 1) void handleOpenOfficialGithub(e);
+                    }}
+                  >
+                    <IconGitHub />
+                    <span>
+                      {t.officialGithubLink}: {t.metaSourceValue}
+                    </span>
+                    <span className="credit-arrow" aria-hidden="true">
+                      ↗
+                    </span>
+                  </a>
+                </div>
               </div>
 
               <div className="terms-clauses-block">

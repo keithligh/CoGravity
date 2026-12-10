@@ -51,6 +51,12 @@ export interface UiMessages {
   creatorCreditAria: string;
   followLinkedinAction: string;
   metaLinkedinAria: string;
+  officialGithubLink: string;
+  officialGithubAria: string;
+  verifyOnGithubAction: string;
+  metaSourceLabel: string;
+  metaSourceValue: string;
+  officialSourceSecurityNote: string;
   footerAriaLabel: string;
   statusActiveSpaces: (count: number) => string;
   statusReady: string;
@@ -191,6 +197,7 @@ export interface UiMessages {
   noticeConnectedAntigravity: (path: string) => string;
   noticeLanguageSaveFailed: (err: string) => string;
   noticeOpenLinkedinFailed: (err: string) => string;
+  noticeOpenGithubFailed: (err: string) => string;
   noticeCopiedPath: string;
   noticeCopyFailed: string;
   noticeOpenFolderPreviewOnly: string;
@@ -199,7 +206,7 @@ export interface UiMessages {
   termsIntro: string;
   termsIntroAccepted: string;
   termsSummaryTitle: string;
-  termsSummaryBullets: [string, string, string, string];
+  termsSummaryBullets: [string, string, string, string, string];
   termsFullClausesHeading: string;
   termsSection1Title: string;
   termsSection1Body: string;
@@ -229,7 +236,15 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     creatorCreditAria: "CoGravity by Keith Li - Follow me on LinkedIn (opens in browser)",
     followLinkedinAction: "Follow on LinkedIn",
     metaLinkedinAria: "Follow on LinkedIn — Keith Li (opens in browser)",
-    footerAriaLabel: "Creator credit and legal disclaimer",
+    officialGithubLink: "Official GitHub",
+    officialGithubAria:
+      "Open official CoGravity GitHub repository in browser (verify official downloads)",
+    verifyOnGithubAction: "Verify on GitHub",
+    metaSourceLabel: "Official Source",
+    metaSourceValue: "github.com/keithligh/CoGravity",
+    officialSourceSecurityNote:
+      "Security tip: Only download CoGravity from official GitHub Releases (with SHA-256 checksums) to avoid modified or malware-injected copies.",
+    footerAriaLabel: "Creator credit, official source, and legal disclaimer",
     statusActiveSpaces: (count) => `${count} Space${count === 1 ? "" : "s"} Active`,
     statusReady: "Antigravity 2.0 Ready",
     statusLocateAntigravity: "Locate Antigravity 2.0",
@@ -399,6 +414,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     noticeConnectedAntigravity: (path) => `Connected Antigravity 2.0 at ${path}`,
     noticeLanguageSaveFailed: (err) => `Could not save language preference: ${err}`,
     noticeOpenLinkedinFailed: (err) => `Could not open LinkedIn in your browser: ${err}`,
+    noticeOpenGithubFailed: (err) => `Could not open GitHub in your browser: ${err}`,
     noticeCopiedPath: "Copied Spaces folder path to clipboard.",
     noticeCopyFailed: "Could not copy path to clipboard.",
     noticeOpenFolderPreviewOnly: "Opening Windows Explorer is available inside CoGravity.exe.",
@@ -413,6 +429,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
       "Personal authorized accounts only: built for running separate Google AI / Antigravity accounts you legitimately own.",
       "Zero tolerance for abuse: never farm free-tier quotas, share or pool personal accounts across people, or bypass suspensions.",
       "Local session storage: secondary Spaces save sign-in files in your PC's Space folder; keep your Windows PC and Portable USB drives secure.",
+      "Official download source only: get CoGravity exclusively from github.com/keithligh/CoGravity (with SHA-256 checksums) to avoid malware.",
       "Provided “AS IS” under MIT by Keith Li: independent open-source tool with no affiliation to Google LLC.",
     ],
     termsFullClausesHeading: "Full Terms & Legal Disclaimers",
@@ -434,7 +451,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     termsAgreeContinueButton: "Agree & Continue",
     termsCloseButton: "Close",
     viewTermsButton: "Terms & Disclaimer",
-    footerDisclaimerText: 'MIT "AS IS" · Authorized accounts only · Not affiliated with Google LLC',
+    footerDisclaimerText: 'MIT "AS IS" · Authorized accounts · Unaffiliated with Google',
     noticeTermsAccepted: "Terms of Use & Legal Disclaimer accepted.",
     noticeTermsSaveFailed: (err) => `Could not save terms acceptance: ${err}`,
     noticeDeclinePreview:
@@ -449,7 +466,14 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     creatorCreditAria: "CoGravity by Keith Li - 在 LinkedIn 追蹤我（於瀏覽器開啟）",
     followLinkedinAction: "追蹤 LinkedIn",
     metaLinkedinAria: "追蹤 LinkedIn — Keith Li（於瀏覽器開啟）",
-    footerAriaLabel: "原創作者資訊與免責聲明",
+    officialGithubLink: "官方 GitHub",
+    officialGithubAria: "在瀏覽器開啟 CoGravity 官方 GitHub 儲存庫（驗證官方下載來源）",
+    verifyOnGithubAction: "前往 GitHub 驗證",
+    metaSourceLabel: "官方來源",
+    metaSourceValue: "github.com/keithligh/CoGravity",
+    officialSourceSecurityNote:
+      "安全提醒：請僅從官方 GitHub Releases 下載 CoGravity（附 SHA-256 校驗碼），切勿執行來路不明的修改版以免遭受惡意程式侵害。",
+    footerAriaLabel: "原創作者資訊、官方來源與免責聲明",
     statusActiveSpaces: (count) => `${count} 個空間執行中`,
     statusReady: "Antigravity 2.0 已就緒",
     statusLocateAntigravity: "指定 Antigravity 2.0 路徑",
@@ -615,6 +639,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     noticeConnectedAntigravity: (path) => `已連結 Antigravity 2.0：${path}`,
     noticeLanguageSaveFailed: (err) => `無法儲存介面語言設定：${err}`,
     noticeOpenLinkedinFailed: (err) => `無法在瀏覽器開啟 LinkedIn：${err}`,
+    noticeOpenGithubFailed: (err) => `無法在瀏覽器開啟 GitHub：${err}`,
     noticeCopiedPath: "已複製空間資料夾路徑至剪貼簿。",
     noticeCopyFailed: "無法複製路徑至剪貼簿。",
     noticeOpenFolderPreviewOnly: "開啟 Windows 檔案總管僅可在 CoGravity.exe 內使用。",
@@ -625,10 +650,11 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
       "您已同意此 CoGravity 環境的使用條款。您可隨時於下方查閱重點摘要與完整法律條款。",
     termsSummaryTitle: "重點摘要",
     termsSummaryBullets: [
-      "僅限合法授權之個人帳號 — 專為並排使用您本人擁有的 Google AI / Antigravity 帳號而設。",
-      "嚴格禁止濫用 — 不得用於刷取免費額度、多人共享個人帳號或規避停權限制。",
-      "本機儲存登入狀態 — 次要空間會將工作階段存於電腦資料夾中；請妥善保護電腦與可攜隨身碟。",
-      "由 Keith Li 依 MIT 授權「現況」提供 — 獨立開源工具，與 Google LLC 無任何關聯。",
+      "僅限合法授權之個人帳號：專為並排使用您本人擁有的 Google AI / Antigravity 帳號而設。",
+      "嚴格禁止濫用：不得用於刷取免費額度、多人共享個人帳號或規避停權限制。",
+      "本機儲存登入狀態：次要空間會將工作階段存於電腦資料夾中；請妥善保護電腦與可攜隨身碟。",
+      "認明唯一官方下載來源：請僅從 github.com/keithligh/CoGravity 下載（附 SHA-256 校驗碼），防範惡意竄改軟體。",
+      "由 Keith Li 依 MIT 授權「現況」提供：獨立開源工具，與 Google LLC 無任何關聯。",
     ],
     termsFullClausesHeading: "完整條款與法律免責聲明",
     termsSection1Title: "1. 合理使用範圍（僅限合法授權之個人帳號）",
@@ -664,7 +690,14 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     creatorCreditAria: "CoGravity by Keith Li - 在 LinkedIn 关注我（在浏览器打开）",
     followLinkedinAction: "关注 LinkedIn",
     metaLinkedinAria: "关注 LinkedIn — Keith Li（在浏览器打开）",
-    footerAriaLabel: "原创作者信息与免责声明",
+    officialGithubLink: "官方 GitHub",
+    officialGithubAria: "在浏览器中打开 CoGravity 官方 GitHub 仓库（验证官方下载来源）",
+    verifyOnGithubAction: "前往 GitHub 验证",
+    metaSourceLabel: "官方来源",
+    metaSourceValue: "github.com/keithligh/CoGravity",
+    officialSourceSecurityNote:
+      "安全提醒：请仅从官方 GitHub Releases 下载 CoGravity（附 SHA-256 校验和），切勿运行来路不明的修改版以免遭受恶意软件侵害。",
+    footerAriaLabel: "原创作者信息、官方来源与免责声明",
     statusActiveSpaces: (count) => `${count} 个空间运行中`,
     statusReady: "Antigravity 2.0 已就绪",
     statusLocateAntigravity: "指定 Antigravity 2.0 路径",
@@ -830,6 +863,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     noticeConnectedAntigravity: (path) => `已连接 Antigravity 2.0：${path}`,
     noticeLanguageSaveFailed: (err) => `无法保存界面语言设置：${err}`,
     noticeOpenLinkedinFailed: (err) => `无法在浏览器中打开 LinkedIn：${err}`,
+    noticeOpenGithubFailed: (err) => `无法在浏览器中打开 GitHub：${err}`,
     noticeCopiedPath: "已复制空间目录路径到剪贴板。",
     noticeCopyFailed: "无法复制路径到剪贴板。",
     noticeOpenFolderPreviewOnly: "打开 Windows 资源管理器仅可在 CoGravity.exe 中使用。",
@@ -840,10 +874,11 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
       "您已同意当前 CoGravity 环境的使用条款。您可随时在下方查阅核心要点与完整法律条款。",
     termsSummaryTitle: "核心要点",
     termsSummaryBullets: [
-      "仅限合法授权的个人账号 — 专为并行运行您本人拥有的 Google AI / Antigravity 账号而打造。",
-      "严格禁止滥用 — 严禁刷取免费配额、多人共享个人账号或规避既有封禁限制。",
-      "本地保存登录会话 — 次要空间会将登录文件保存在电脑目录中；请妥善保护电脑与便携 U 盘。",
-      "由 Keith Li 按 MIT 许可「按现状」提供 — 独立开源工具，与 Google LLC 无任何关联。",
+      "仅限合法授权的个人账号：专为并行运行您本人拥有的 Google AI / Antigravity 账号而打造。",
+      "严格禁止滥用：严禁刷取免费配额、多人共享个人账号或规避既有封禁限制。",
+      "本地保存登录会话：次要空间会将登录文件保存在电脑目录中；请妥善保护电脑与便携 U 盘。",
+      "认准唯一官方下载来源：请仅从 github.com/keithligh/CoGravity 下载（附 SHA-256 校验和），防范恶意篡改软件。",
+      "由 Keith Li 按 MIT 许可「按现状」提供：独立开源工具，与 Google LLC 无任何关联。",
     ],
     termsFullClausesHeading: "完整条款与法律免责声明",
     termsSection1Title: "1. 合理使用范围（仅限合法授权的个人账号）",

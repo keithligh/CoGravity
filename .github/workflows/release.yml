@@ -66,6 +66,8 @@ jobs:
           Copy-Item -LiteralPath "TERMS_AND_DISCLAIMER.txt" -Destination (Join-Path $pkgDir "TERMS_AND_DISCLAIMER.txt")
           Copy-Item -LiteralPath "LICENSE" -Destination (Join-Path $pkgDir "LICENSE")
           Copy-Item -LiteralPath "README.md" -Destination (Join-Path $pkgDir "README.md")
+          Copy-Item -LiteralPath "README.zh-TW.md" -Destination (Join-Path $pkgDir "README.zh-TW.md")
+          Copy-Item -LiteralPath "README.zh-CN.md" -Destination (Join-Path $pkgDir "README.zh-CN.md")
           Set-Content -LiteralPath (Join-Path $pkgDir "portable.flag") -Value "CoGravity Portable Mode`nAll settings (spaces.json), isolated Spaces (Spaces/), and WebView2 cache stay inside this folder.`n" -Encoding UTF8
           Get-ChildItem -Path "target/release" -Filter "CoGravity_*_x64-portable.zip" -ErrorAction SilentlyContinue | Remove-Item -Force
           $zipPath = "target/release/CoGravity_${version}_x64-portable.zip"

@@ -54,6 +54,9 @@ pub use theme::{all_themes, resolve_theme, SpaceThemePreset};
 /// Canonical LinkedIn profile URL for CoGravity's original creator (Keith Li).
 pub const CREATOR_LINKEDIN_URL: &str = "https://www.linkedin.com/in/keithlihk/";
 
+/// Canonical GitHub repository URL for official CoGravity source code and verified releases.
+pub const OFFICIAL_GITHUB_REPO_URL: &str = "https://github.com/keithligh/CoGravity";
+
 #[cfg(windows)]
 pub(crate) const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -155,27 +158,38 @@ pub fn open_directory_in_explorer(dir: &Path) -> Result<(), CoGravityError> {
     }
 }
 
-/// Opens the canonical creator LinkedIn profile (`CREATOR_LINKEDIN_URL`) in the user's
-/// default system browser without accepting arbitrary external URLs.
-pub fn open_creator_linkedin_url() -> Result<(), CoGravityError> {
+fn open_allowlisted_https_url(url: &'static str) -> Result<(), CoGravityError> {
+    debug_assert!(url.starts_with("https://"));
     #[cfg(windows)]
     {
         let rundll32 = resolve_windows_rundll32_path()?;
         let _child = hidden_command(rundll32)
-            .args(["url.dll,FileProtocolHandler", CREATOR_LINKEDIN_URL])
+            .args(["url.dll,FileProtocolHandler", url])
             .spawn()?;
         Ok(())
     }
     #[cfg(target_os = "macos")]
     {
-        let _child = Command::new("open").arg(CREATOR_LINKEDIN_URL).spawn()?;
+        let _child = Command::new("open").arg(url).spawn()?;
         Ok(())
     }
     #[cfg(all(not(windows), not(target_os = "macos")))]
     {
-        let _child = Command::new("xdg-open").arg(CREATOR_LINKEDIN_URL).spawn()?;
+        let _child = Command::new("xdg-open").arg(url).spawn()?;
         Ok(())
     }
+}
+
+/// Opens the canonical creator LinkedIn profile (`CREATOR_LINKEDIN_URL`) in the user's
+/// default system browser without accepting arbitrary external URLs.
+pub fn open_creator_linkedin_url() -> Result<(), CoGravityError> {
+    open_allowlisted_https_url(CREATOR_LINKEDIN_URL)
+}
+
+/// Opens the canonical official GitHub repository (`OFFICIAL_GITHUB_REPO_URL`) in the user's
+/// default system browser so users can verify official downloads and SHA-256 checksums.
+pub fn open_official_github_url() -> Result<(), CoGravityError> {
+    open_allowlisted_https_url(OFFICIAL_GITHUB_REPO_URL)
 }
 
 /// Strips Windows `\\?\` / `\\?\UNC\` verbatim prefixes, normalizes `/` -> `\`,
@@ -305,6 +319,11 @@ mod tests {
             "https://www.linkedin.com/in/keithlihk/"
         );
         assert!(CREATOR_LINKEDIN_URL.starts_with("https://"));
+        assert_eq!(
+            OFFICIAL_GITHUB_REPO_URL,
+            "https://github.com/keithligh/CoGravity"
+        );
+        assert!(OFFICIAL_GITHUB_REPO_URL.starts_with("https://"));
 
         #[cfg(windows)]
         {

@@ -15,7 +15,7 @@ use cogravity_core::{
     detect_space_account, focus_process_window, focus_space_window, generate_space_icon,
     has_accepted_current_terms,
     has_space_shortcut, launch_space_detached, load_settings, normalize_ui_language,
-    open_creator_linkedin_url, open_directory_in_explorer, portable_dir,
+    open_creator_linkedin_url, open_directory_in_explorer, open_official_github_url, portable_dir,
     record_headless_launch_error, remove_space, remove_space_sandbox, remove_space_shortcuts,
     repair_stopped_space, reset_space_account as core_reset_space_account, resolve_antigravity_exe,
     resolve_theme, save_settings, scan_antigravity_processes, scan_running_spaces, space_paths,
@@ -552,6 +552,11 @@ async fn open_creator_linkedin() -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn open_official_github() -> Result<(), String> {
+    run_blocking(|| open_official_github_url().map_err(|e| e.to_string())).await
+}
+
+#[tauri::command]
 async fn open_managed_folder(space_id: Option<String>) -> Result<(), String> {
     run_blocking(move || {
         let settings = load_settings().map_err(|e| e.to_string())?;
@@ -664,6 +669,7 @@ pub fn run() {
             set_ui_language,
             accept_terms,
             open_creator_linkedin,
+            open_official_github,
             open_managed_folder,
             exit_app,
         ])
