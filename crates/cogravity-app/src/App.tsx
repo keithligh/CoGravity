@@ -114,6 +114,18 @@ const CREATOR_LINKEDIN_URL = "https://www.linkedin.com/in/keithlihk/";
 /** Browser-preview & hover-tooltip mirror of canonical `cogravity_core::OFFICIAL_GITHUB_REPO_URL`. */
 const OFFICIAL_GITHUB_REPO_URL = "https://github.com/keithligh/CoGravity";
 
+/** Client-side mirror of `cogravity_core::shortcut::shortcut_file_name` for immediate collision checks. */
+function previewShortcutFileName(spaceName: string): string {
+  const cleaned = spaceName
+    .trim()
+    .replace(/[\u0000-\u001f\u007f-\u009f<>:"/\\|?*]/g, " ")
+    .replace(/ {2,}/g, " ")
+    .trim()
+    .replace(/\.+$/g, "")
+    .trim();
+  return `Antigravity (${cleaned || "Space"}).lnk`;
+}
+
 function isTauriRuntime(): boolean {
   return (
     typeof window !== "undefined" &&
@@ -461,6 +473,10 @@ export default function App() {
   const pendingLangSavesRef = useRef(0);
   const langSaveChainRef = useRef<Promise<void>>(Promise.resolve());
   const termsAcceptSeqRef = useRef(0);
+  const dashboardMutationSeqRef = useRef(0);
+  const refreshReqSeqRef = useRef(0);
+  const latestAppliedRefreshSeqRef = useRef(0);
+  const backgroundPollInFlightRef = useRef(false);
   const lastLaunchErrorRef = useRef<string | null>(null);
   const t = MESSAGES[uiLanguage];
 
@@ -516,20 +532,42 @@ export default function App() {
                 : null;
 
   const trimmedFormName = formName.trim();
+  const candidateShortcutLower =
+    trimmedFormName.length > 0 ? previewShortcutFileName(trimmedFormName).toLowerCase() : "";
   const duplicateNameConflict =
     trimmedFormName.length > 0 &&
     dashboard.spaces.some(
       (s) =>
-        s.id !== editingId && s.name.trim().toLowerCase() === trimmedFormName.toLowerCase(),
+        s.id !== editingId &&
+        (s.name.trim().toLowerCase() === trimmedFormName.toLowerCase() ||
+          s.shortcutName.toLowerCase() === candidateShortcutLower),
     );
 
-  async function refresh() {
+  function bumpDashboardMutation() {
+    dashboardMutationSeqRef.current += 1;
+  }
+
+  async function refresh(options?: { background?: boolean }) {
     if (!desktopBridge) return;
+    const isBackground = Boolean(options?.background);
+    if (isBackground) {
+      if (backgroundPollInFlightRef.current) return;
+      backgroundPollInFlightRef.current = true;
+    }
+    const reqSeq = ++refreshReqSeqRef.current;
+    const mutSeqBefore = dashboardMutationSeqRef.current;
     const seqBefore = langMutationSeqRef.current;
     const termsSeqBefore = termsAcceptSeqRef.current;
     const hadPendingSave = pendingLangSavesRef.current > 0;
     try {
       const state = await invoke<DashboardState>("get_dashboard_state");
+      if (
+        mutSeqBefore !== dashboardMutationSeqRef.current ||
+        reqSeq < latestAppliedRefreshSeqRef.current
+      ) {
+        return;
+      }
+      latestAppliedRefreshSeqRef.current = reqSeq;
       setDashboard((prev) =>
         termsAcceptSeqRef.current !== termsSeqBefore
           ? { ...state, termsAccepted: prev.termsAccepted || state.termsAccepted }
@@ -561,9 +599,17 @@ export default function App() {
         });
       }
     } catch (err) {
-      const activeMessages = MESSAGES[uiLanguageRef.current];
-      setNotice({ kind: "error", text: activeMessages.noticeLoadFailed(String(err)) });
+      if (
+        mutSeqBefore === dashboardMutationSeqRef.current &&
+        reqSeq >= latestAppliedRefreshSeqRef.current
+      ) {
+        const activeMessages = MESSAGES[uiLanguageRef.current];
+        setNotice({ kind: "error", text: activeMessages.noticeLoadFailed(String(err)) });
+      }
     } finally {
+      if (isBackground) {
+        backgroundPollInFlightRef.current = false;
+      }
       setInitialLoaded(true);
     }
   }
@@ -602,7 +648,7 @@ export default function App() {
   useEffect(() => {
     if (!desktopBridge) return;
     void refresh();
-    const timer = setInterval(() => void refresh(), 3000);
+    const timer = setInterval(() => void refresh({ background: true }), 3000);
     return () => clearInterval(timer);
   }, [desktopBridge]);
 
@@ -786,6 +832,7 @@ export default function App() {
 
       const nextState = await invoke<DashboardState>("accept_terms");
       termsAcceptSeqRef.current += 1;
+      bumpDashboardMutation();
       setDashboard(nextState);
       setShowTerms(false);
       setTermsChecked(false);
@@ -860,13 +907,18 @@ export default function App() {
         });
       }
       clearEditorModal();
+      bumpDashboardMutation();
       await refresh();
     } catch (err) {
       const rawText = String(err);
       const text = localizeBackendError(rawText, uiLanguageRef.current);
-      if (editorMode === "create" && rawText.includes("was created, but")) {
+      const isPartialSave =
+        (editorMode === "create" && rawText.includes("was created, but")) ||
+        (editorMode === "edit" && rawText.includes("was updated, but"));
+      if (isPartialSave) {
         clearEditorModal();
         setNotice({ kind: "error", text });
+        bumpDashboardMutation();
         await refresh();
       } else {
         setModalError(text);
@@ -898,6 +950,7 @@ export default function App() {
           ? activeMessages.noticeOpenedSignedIn(space.name, space.account.email)
           : activeMessages.noticeOpenedFirstSignIn(space.name),
       });
+      bumpDashboardMutation();
       await refresh();
     } catch (err) {
       setNotice({
@@ -942,6 +995,7 @@ export default function App() {
         text: localizeBackendError(String(err), uiLanguageRef.current),
       });
     } finally {
+      bumpDashboardMutation();
       await refresh();
       setBusyAction(null);
     }
@@ -964,6 +1018,7 @@ export default function App() {
           ? activeMessages.noticeShortcutAdded(space.shortcutName)
           : activeMessages.noticeShortcutRemoved(space.name),
       });
+      bumpDashboardMutation();
       await refresh();
     } catch (err) {
       setNotice({
@@ -987,6 +1042,7 @@ export default function App() {
         kind: "info",
         text: MESSAGES[uiLanguageRef.current].noticeRepairedSpace(space.name, mb),
       });
+      bumpDashboardMutation();
       await refresh();
     } catch (err) {
       setNotice({
@@ -1015,9 +1071,11 @@ export default function App() {
         kind: "info",
         text: MESSAGES[uiLanguageRef.current].noticeSignedOutSpace(target.name),
       });
+      bumpDashboardMutation();
       await refresh();
     } catch (err) {
       setModalError(localizeBackendError(String(err), uiLanguageRef.current));
+      bumpDashboardMutation();
       await refresh();
     } finally {
       setBusyAction(null);
@@ -1041,9 +1099,11 @@ export default function App() {
         kind: "info",
         text: MESSAGES[uiLanguageRef.current].noticeRemovedSpace(target.name),
       });
+      bumpDashboardMutation();
       await refresh();
     } catch (err) {
       setModalError(localizeBackendError(String(err), uiLanguageRef.current));
+      bumpDashboardMutation();
       await refresh();
     } finally {
       setBusyAction(null);
@@ -1068,6 +1128,7 @@ export default function App() {
       });
       if (typeof selected !== "string") return;
       const state = await invoke<DashboardState>("set_antigravity_path", { path: selected });
+      bumpDashboardMutation();
       setDashboard(state);
       setModalError(null);
       setNotice({

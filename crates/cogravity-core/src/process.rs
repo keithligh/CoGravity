@@ -1079,7 +1079,9 @@ mod tests {
     fn stop_space_gracefully_terminates_parent_and_child_tree_without_race_errors() {
         use std::io::Read;
 
-        let mut parent = crate::hidden_command("powershell")
+        let powershell = crate::resolve_windows_powershell_path()
+            .expect("resolve Windows System32 powershell.exe");
+        let mut parent = crate::hidden_command(&powershell)
             .args([
                 "-NoProfile",
                 "-NonInteractive",

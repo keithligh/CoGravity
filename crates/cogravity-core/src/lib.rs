@@ -38,7 +38,7 @@ pub use discovery::{antigravity_fingerprint, resolve_antigravity_exe};
 pub use icon::generate_space_icon;
 pub use isolation::{
     prepare_space_for_launch, remove_space_sandbox, repair_stopped_space, reset_space_account,
-    space_paths, SpacePaths,
+    space_paths, sync_stopped_space_shared_skills, SpacePaths,
 };
 pub use process::{
     focus_process_window, focus_space_window, launch_space_detached, scan_antigravity_processes,
@@ -125,6 +125,29 @@ fn resolve_windows_explorer_path() -> Result<std::path::PathBuf, CoGravityError>
     Err(CoGravityError::Io(std::io::Error::new(
         std::io::ErrorKind::NotFound,
         "Could not locate Windows explorer.exe.",
+    )))
+}
+
+#[cfg(windows)]
+pub(crate) fn resolve_windows_powershell_path() -> Result<std::path::PathBuf, CoGravityError> {
+    if let Some(sys_root) = std::env::var_os("SystemRoot").filter(|v| !v.is_empty()) {
+        let candidate = std::path::PathBuf::from(sys_root)
+            .join("System32")
+            .join("WindowsPowerShell")
+            .join("v1.0")
+            .join("powershell.exe");
+        if candidate.is_file() {
+            return Ok(candidate);
+        }
+    }
+    let fallback =
+        std::path::PathBuf::from(r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe");
+    if fallback.is_file() {
+        return Ok(fallback);
+    }
+    Err(CoGravityError::Io(std::io::Error::new(
+        std::io::ErrorKind::NotFound,
+        "Could not locate Windows System32 powershell.exe.",
     )))
 }
 
@@ -370,6 +393,14 @@ mod tests {
                 explorer.is_absolute() && explorer.is_file(),
                 "expected absolute Windows explorer.exe path, got {}",
                 explorer.display()
+            );
+
+            let powershell = resolve_windows_powershell_path()
+                .expect("expected Windows System32 powershell.exe to exist");
+            assert!(
+                powershell.is_absolute() && powershell.is_file(),
+                "expected absolute Windows powershell.exe path, got {}",
+                powershell.display()
             );
         }
     }

@@ -19,9 +19,9 @@ use cogravity_core::{
     record_headless_launch_error, remove_space, remove_space_sandbox, remove_space_shortcuts,
     repair_stopped_space, reset_space_account as core_reset_space_account, resolve_antigravity_exe,
     resolve_theme, save_settings, scan_antigravity_processes, scan_running_spaces, space_paths,
-    stop_space_by_id, take_headless_launch_error, terminate_orphan_space_helpers, update_space,
-    validate_space_id, AppSettings, DetectedAccount, LiveSpaceMetrics, SpaceConfig,
-    SpaceThemePreset, CURRENT_TERMS_VERSION,
+    stop_space_by_id, sync_stopped_space_shared_skills, take_headless_launch_error,
+    terminate_orphan_space_helpers, update_space, validate_space_id, AppSettings, DetectedAccount,
+    LiveSpaceMetrics, SpaceConfig, SpaceThemePreset, CURRENT_TERMS_VERSION,
 };
 use serde::{Deserialize, Serialize};
 
@@ -345,12 +345,36 @@ async fn update_space_config(input: UpdateSpaceInput) -> Result<SpaceView, Strin
         )
         .map_err(|e| e.to_string())?;
 
-        if !previous_name.eq_ignore_ascii_case(&updated.name) {
+        let live = scan_running_spaces(&settings.spaces_root, &settings.spaces);
+        if !live.contains_key(&updated.id) {
+            sync_stopped_space_shared_skills(
+                &settings.spaces_root,
+                &updated.id,
+                updated.share_skills_and_plugins,
+            )
+            .map_err(|e| e.to_string())?;
+        }
+
+        let old_shortcut_file = cogravity_core::shortcut_file_name(&previous_name);
+        let new_shortcut_file = cogravity_core::shortcut_file_name(&updated.name);
+        let shortcut_renamed = !old_shortcut_file.eq_ignore_ascii_case(&new_shortcut_file);
+
+        let shortcut_res = sync_shortcut_for_space(&settings, &updated, input.create_shortcut);
+        if shortcut_renamed {
             remove_space_shortcuts(&previous_name);
         }
-        sync_shortcut_for_space(&settings, &updated, input.create_shortcut)?;
+        if let Err(err) = shortcut_res {
+            let actual_shortcut = has_space_shortcut(&updated.name);
+            if let Some(saved) = settings.spaces.iter_mut().find(|s| s.id == updated.id) {
+                saved.has_desktop_shortcut = actual_shortcut;
+            }
+            let _ = save_settings(&settings);
+            return Err(format!(
+                "Space '{}' was updated, but shortcut sync failed: {err}",
+                updated.name
+            ));
+        }
 
-        let live = scan_running_spaces(&settings.spaces_root, &settings.spaces);
         Ok(build_single_space_view(
             &settings,
             &updated,

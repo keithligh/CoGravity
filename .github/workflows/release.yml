@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-windows:
@@ -75,19 +75,50 @@ jobs:
           if (!(Test-Path -LiteralPath $zipPath)) { throw "Portable archive was not created: $zipPath" }
           Get-Item -LiteralPath $zipPath | Select-Object Name, Length | Format-Table -AutoSize
 
+          $releaseStage = "target/release/release-assets"
+          if (Test-Path -LiteralPath $releaseStage) { Remove-Item -LiteralPath $releaseStage -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $releaseStage | Out-Null
+          Copy-Item -LiteralPath $zipPath -Destination $releaseStage
+          Copy-Item -Path "target/release/bundle/nsis/*.exe" -Destination $releaseStage
+          Copy-Item -Path "target/release/bundle/msi/*.msi" -Destination $releaseStage
+          $assetCount = @(Get-ChildItem -LiteralPath $releaseStage -File).Count
+          if ($assetCount -ne 3) { throw "Expected 3 staged Windows release assets, found $assetCount" }
+
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
         with:
           name: CoGravity-Windows-x64
-          path: |
-            target/release/CoGravity_*_x64-portable.zip
-            target/release/bundle/nsis/*.exe
-            target/release/bundle/msi/*.msi
+          if-no-files-found: error
+          path: target/release/release-assets/*
+
+  # Isolate `contents: write` strictly to tag-gated release publishing so build/test steps
+  # never execute with repository or release write privileges.
+  publish-release:
+    needs: build-windows
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download built Windows release assets
+        uses: actions/download-artifact@v4
+        with:
+          name: CoGravity-Windows-x64
+          path: release-assets
+
+      - name: Verify staged release assets
+        shell: bash
+        run: |
+          ls -la release-assets
+          count="$(find release-assets -maxdepth 1 -type f | wc -l)"
+          if [ "$count" -ne 3 ]; then
+            echo "Expected 3 release assets, found $count"
+            exit 1
+          fi
 
       # Publish Portable ZIP, NSIS setup installer, and MSI installer on `v*` tags
       # with a Vibe-Coder-friendly download guide above GitHub's generated changelog.
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           name: CoGravity ${{ github.ref_name }} — Parallel Account Spaces for Google Antigravity 2.0
@@ -106,7 +137,4 @@ jobs:
             > **Terms of Use, Fair Use & Legal Disclaimer ("AS IS"):** Installing or running CoGravity requires reviewing and accepting the built-in Terms of Use, Fair Use Policy, Risk Disclosure, and Legal Disclaimer (`TERMS_AND_DISCLAIMER.txt`). CoGravity is strictly for legitimate, authorized single-user accounts; abuse (such as free-tier quota farming or multi-user account sharing) is **strictly forbidden**. Provided **"AS IS"** without warranty under the MIT License — authors and maintainers are not responsible or liable for how anyone uses this software or for any account actions or damages. Independent project; not affiliated with Google LLC.
 
             ---
-          files: |
-            target/release/CoGravity_*_x64-portable.zip
-            target/release/bundle/nsis/*.exe
-            target/release/bundle/msi/*.msi
+          files: release-assets/*

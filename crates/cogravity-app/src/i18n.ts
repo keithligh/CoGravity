@@ -324,7 +324,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     spaceNameLabel: "Space Name",
     spaceNamePlaceholder: "e.g. Account 2, Side Project, Client App",
     defaultSpaceName: (n) => `Account ${n}`,
-    duplicateSpaceNameError: "Another Space already uses this name.",
+    duplicateSpaceNameError: "Another Space already uses this name or shortcut filename.",
     editRunningSpaceHint: "Window tint changes take effect the next time this Space launches.",
     windowTintLabel: "Window Tint & Shortcut Badge",
     themeLabels: {
@@ -550,7 +550,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     spaceNameLabel: "空間名稱",
     spaceNamePlaceholder: "例如：Account 2、副專案、接案應用",
     defaultSpaceName: (n) => `帳號 ${n}`,
-    duplicateSpaceNameError: "已有其他空間使用此名稱。",
+    duplicateSpaceNameError: "已有其他空間使用此名稱或相同捷徑檔名。",
     editRunningSpaceHint: "視窗色調變更將於下次啟動此空間時生效。",
     windowTintLabel: "視窗色調與捷徑徽章",
     themeLabels: {
@@ -774,7 +774,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     spaceNameLabel: "空间名称",
     spaceNamePlaceholder: "例如：Account 2、副项目、客户应用",
     defaultSpaceName: (n) => `账号 ${n}`,
-    duplicateSpaceNameError: "已有其他空间使用此名称。",
+    duplicateSpaceNameError: "已有其他空间使用此名称或相同快捷方式文件名。",
     editRunningSpaceHint: "窗口色调更改将在下次启动此空间时生效。",
     windowTintLabel: "窗口色调与快捷方式徽章",
     themeLabels: {
@@ -978,6 +978,17 @@ export function localizeBackendError(raw: string, lang: UiLanguage): string {
       : `已创建空间「${name}」，但创建快捷方式失败：${localizedDetail}`;
   }
 
+  const updateShortcutMatch = /^Space '(.+)' was updated, but shortcut sync failed: ([\s\S]+)$/.exec(
+    normalized,
+  );
+  if (updateShortcutMatch) {
+    const [, name, detail] = updateShortcutMatch;
+    const localizedDetail = localizeBackendError(detail, lang);
+    return tw
+      ? `已更新空間「${name}」，但同步捷徑失敗：${localizedDetail}`
+      : `已更新空间「${name}」，但同步快捷方式失败：${localizedDetail}`;
+  }
+
   const spaceNotFoundMatch = /^Space '(.+)' was not found\.$/.exec(normalized);
   if (spaceNotFoundMatch) {
     const [, id] = spaceNotFoundMatch;
@@ -1055,6 +1066,71 @@ export function localizeBackendError(raw: string, lang: UiLanguage): string {
     return tw
       ? `無法為捷徑「${id}」載入 CoGravity 空間設定：${localizedDetail}`
       : `无法为快捷方式「${id}」加载 CoGravity 空间配置：${localizedDetail}`;
+  }
+
+  const launchFailedMatch =
+    /^(?:Process error:\s*)?Failed to launch Antigravity 2\.0 \((.+)\):\s*([\s\S]+)$/.exec(
+      normalized,
+    );
+  if (launchFailedMatch) {
+    const [, exePath, detail] = launchFailedMatch;
+    return tw
+      ? `無法啟動 Antigravity 2.0（${exePath}）：${detail}`
+      : `无法启动 Antigravity 2.0（${exePath}）：${detail}`;
+  }
+
+  const shortcutBody = normalized.replace(/^Shortcut error:\s*/, "").trim();
+  if (shortcutBody === "Could not locate Windows Desktop or Start Menu folder.") {
+    return tw
+      ? "找不到 Windows 桌面或開始功能表資料夾。"
+      : "找不到 Windows 桌面或开始菜单文件夹。";
+  }
+  const psShortcutMatch = /^Failed to invoke PowerShell for shortcut:\s*([\s\S]+)$/.exec(
+    shortcutBody,
+  );
+  if (psShortcutMatch) {
+    const [, detail] = psShortcutMatch;
+    const localizedDetail = localizeBackendError(detail, lang);
+    return tw
+      ? `無法呼叫 PowerShell 建立捷徑：${localizedDetail}`
+      : `无法调用 PowerShell 创建快捷方式：${localizedDetail}`;
+  }
+  const createShortcutAtMatch = /^Could not create shortcut at\s+([\s\S]+)$/.exec(shortcutBody);
+  if (createShortcutAtMatch) {
+    const [, targetPath] = createShortcutAtMatch;
+    return tw
+      ? `無法於下列位置建立捷徑：${targetPath}`
+      : `无法在以下位置创建快捷方式：${targetPath}`;
+  }
+  if (shortcutBody === "Shortcut command completed but no .lnk file was written.") {
+    return tw
+      ? "捷徑建立指令已完成，但未寫入 .lnk 捷徑檔。"
+      : "快捷方式命令已执行完毕，但未生成 .lnk 文件。";
+  }
+  if (/^Shortcut error:\s*/.test(normalized) && shortcutBody.length > 0) {
+    const localizedDetail = localizeBackendError(shortcutBody, lang);
+    return tw ? `捷徑錯誤：${localizedDetail}` : `快捷方式错误：${localizedDetail}`;
+  }
+
+  if (/^(?:I\/O error:\s*)?Could not locate Windows System32 rundll32\.exe\.?$/.test(normalized)) {
+    return tw
+      ? "找不到 Windows System32 rundll32.exe 系統元件。"
+      : "找不到 Windows System32 rundll32.exe 系统组件。";
+  }
+  if (/^(?:I\/O error:\s*)?Could not locate Windows explorer\.exe\.?$/.test(normalized)) {
+    return tw
+      ? "找不到 Windows explorer.exe 檔案總管。"
+      : "找不到 Windows explorer.exe 资源管理器。";
+  }
+  if (/^(?:I\/O error:\s*)?Could not locate Windows System32 powershell\.exe\.?$/.test(normalized)) {
+    return tw
+      ? "找不到 Windows System32 powershell.exe 系統元件。"
+      : "找不到 Windows System32 powershell.exe 系统组件。";
+  }
+  if (normalized === "Could not determine Windows AppData directory") {
+    return tw
+      ? "無法取得 Windows AppData 設定目錄。"
+      : "无法获取 Windows AppData 配置目录。";
   }
 
   if (normalized.startsWith("Please review and accept the CoGravity Terms of Use")) {

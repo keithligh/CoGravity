@@ -150,7 +150,8 @@ pub fn create_space_shortcuts(
                 desc = ps_single_quote(&desc),
             );
 
-            let out = hidden_command("powershell")
+            let powershell = crate::resolve_windows_powershell_path()?;
+            let out = hidden_command(&powershell)
                 .args(["-NoProfile", "-NonInteractive", "-Command", &script])
                 .output()
                 .map_err(|e| {

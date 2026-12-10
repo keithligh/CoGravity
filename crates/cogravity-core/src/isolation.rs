@@ -697,6 +697,23 @@ pub fn prepare_space_for_launch(
     Ok((paths, fingerprint_updated))
 }
 
+/// Immediately reconciles shared-skill NTFS junctions (and sanitized `config.json` when
+/// `enabled == true`) for an existing stopped Space so toggling **Share my installed skills,
+/// plugins & presets** in **Edit Space** takes effect on disk right away without waiting for
+/// the next launch. No-ops cleanly if the Space's `home` directory has not been created yet.
+pub fn sync_stopped_space_shared_skills(
+    spaces_root: &Path,
+    space_id: &str,
+    enabled: bool,
+) -> Result<(), CoGravityError> {
+    validate_space_id(space_id)?;
+    let paths = space_paths(spaces_root, space_id);
+    if !paths.home.is_dir() {
+        return Ok(());
+    }
+    reconcile_shared_skills(&paths.home, enabled)
+}
+
 /// Manually heals stale crash locks and clears ephemeral GPU/V8 caches of a stopped Space
 /// without touching Google sign-in sessions, projects, or conversations.
 pub fn repair_stopped_space(spaces_root: &Path, space_id: &str) -> Result<u64, CoGravityError> {
@@ -1319,6 +1336,54 @@ mod tests {
         assert_eq!(
             fs::read_to_string(&host_sentinel).expect("host sentinel must survive"),
             "never-delete-host"
+        );
+
+        let _ = remove_tree_no_follow(&base);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn sync_stopped_space_shared_skills_unlinks_junctions_immediately_and_ignores_uninitialized_home() {
+        let base = std::env::temp_dir().join(format!(
+            "cogravity_sync_skills_{}",
+            std::process::id()
+        ));
+        let _ = remove_tree_no_follow(&base);
+        let spaces_root = base.join("spaces");
+        let host_skills = base.join("host_skills");
+        fs::create_dir_all(&host_skills).expect("create host skills target");
+        let host_sentinel = host_skills.join("keep.txt");
+        fs::write(&host_sentinel, "host-skill-intact").expect("write host sentinel");
+
+        // 1. Uninitialized Space (`home/` does not exist yet): must succeed without creating dirs.
+        let uninit_paths = space_paths(&spaces_root, "uninit-space");
+        sync_stopped_space_shared_skills(&spaces_root, "uninit-space", false)
+            .expect("uninitialized space sync must no-op");
+        assert!(
+            !uninit_paths.home.exists(),
+            "sync must not prematurely create Space home directory"
+        );
+
+        // 2. Existing Space with a managed `.gemini/skills` junction: toggling `false` unlinks it
+        // immediately while keeping host target files intact.
+        let paths = space_paths(&spaces_root, "stopped-space");
+        let link = paths.home.join(".gemini").join("skills");
+        fs::create_dir_all(link.parent().expect(".gemini parent")).expect("create .gemini");
+        ensure_junction(&link, &host_skills).expect("create .gemini/skills junction");
+        assert!(
+            fs::symlink_metadata(&link).is_ok(),
+            "junction must exist before toggling off"
+        );
+
+        sync_stopped_space_shared_skills(&spaces_root, "stopped-space", false)
+            .expect("sync off must unlink managed junctions");
+        assert!(
+            fs::symlink_metadata(&link).is_err(),
+            "managed .gemini/skills junction must be removed immediately"
+        );
+        assert_eq!(
+            fs::read_to_string(&host_sentinel).expect("host skill sentinel must survive"),
+            "host-skill-intact"
         );
 
         let _ = remove_tree_no_follow(&base);
