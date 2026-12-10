@@ -1,0 +1,19 @@
+[package]
+name = "cogravity-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Core Windows account isolation, OAuth email detection, badged ICO generation, shortcut, and process engine for CoGravity."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+directories.workspace = true
+sysinfo.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+junction.workspace = true
+windows.workspace = true

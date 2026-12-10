@@ -1,0 +1,25 @@
+# Security & Privacy Policy
+
+CoGravity sits alongside your Google Antigravity 2.0 workspaces, so trust and transparency come first.
+
+## Privacy & Credential Guarantees
+
+- **Local & Telemetry-Free:** CoGravity's Rust backend and headless `--launch` shortcuts make **zero** outbound network requests, and the app collects **zero** telemetry, analytics, or tracking data. Both CoGravity's interactive desktop GUI and headless shortcuts make **zero** external font or CDN requests and work 100% offline using native Windows typography.
+- **No Proxy, No MITM, No Custom OAuth Client:** CoGravity never intercepts Antigravity 2.0 API traffic and never asks for your Google password. You sign in strictly through Google's official `Antigravity.exe` flow.
+- **Read-Only Email Display:** To display which Google account belongs to each Space (and to warn you if two Spaces accidentally share the same account quota), CoGravity reads local metadata files (`app_storage.json`, `google_accounts.json`, and local `.gemini` OAuth token JSON) strictly in memory. Tokens are never logged, copied to clipboard, or transmitted anywhere.
+- **Windows Credential Manager Isolation:** Each secondary Space runs with an isolated `USERPROFILE` / `HOME`, `--user-data-dir`, `SSH_CONNECTION`, and refreshed `-keyring-unavailable` markers so Antigravity 2.0's `compositeTokenStorage` stores that Space's OAuth token privately inside `<space>\home\.gemini\` instead of overwriting your Primary installation's Windows Credential Manager entry.
+- **Sanitized Config Sharing:** When **Share my installed skills, plugins & presets** is enabled, CoGravity links only read/runtime asset directories (`.gemini/antigravity/skills`, `.gemini/config/{plugins,sidecars,node_modules}`, `.gemini/skills`, `.agents/skills`) and seeds an allowlisted, sanitized copy of `.gemini/config/config.json` — explicitly stripping machine/remote-control/billing keys (`remoteControlEnabled`, `remoteControlHostname`, `globalPermissionGrants`, `useAiCredits`).
+- **Deletion-Safe NTFS Junctions:** Deleting a Space unlinks every managed NTFS junction (`Desktop`, `Documents`, `Downloads`, and shared skill/plugin folders) before removing the Space directory so your real Windows user folders and primary skills are never deleted.
+- **Zero-Footprint Portable Mode:** When `portable.flag` sits beside `CoGravity.exe`, CoGravity keeps `spaces.json`, `Spaces\`, and its WebView2 browser profile (`WebView2\`) strictly inside the portable folder using Tauri v2's per-window `data_directory` API — leaving `%LOCALAPPDATA%\dev.cogravity.app` untouched and avoiding process-wide `WEBVIEW2_USER_DATA_FOLDER` leakage into launched `Antigravity.exe` child processes.
+
+## Verifying Downloads
+
+Every official release on [**GitHub Releases**](https://github.com/keithligh/CoGravity/releases) is built directly from public source by GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) and includes SHA-256 checksums for every `.zip`, `.exe`, and `.msi` asset.
+
+## Reporting a Security Issue
+
+If you discover a security bug (such as credential leakage between Spaces, unsafe junction deletion, or command injection):
+
+1. **Do not** paste OAuth token files (`.gemini/*oauth-token*`) or `app_storage.json` cookies into public issues.
+2. Report privately via GitHub's **Security -> Advisories -> Report a vulnerability** tab (if enabled on the repository), or open a minimal GitHub Issue noting that you have a private security finding so the maintainer can coordinate privately.
+3. Include your CoGravity version, distribution type (`Portable ZIP`, `Setup .exe`, or `.msi`), Windows version, and reproduction steps without sensitive personal data.

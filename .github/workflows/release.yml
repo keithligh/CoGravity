@@ -1,0 +1,110 @@
+# Automated Windows x64 CI/CD pipeline for CoGravity:
+# - On pushes/PRs to `main`: verifies frontend build, Rust unit tests, strict Clippy,
+#   Tauri NSIS/MSI bundling, and Portable ZIP packaging as downloadable workflow artifacts.
+# - On version tags (`v*`): publishes all three Windows x64 downloads to GitHub Releases.
+name: Build & Release CoGravity (Windows x64)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout CoGravity
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo & target
+        uses: swatinem/rust-cache@v2
+
+      - name: Install frontend dependencies & build UI
+        working-directory: crates/cogravity-app
+        run: |
+          npm install
+          npm run build
+
+      - name: Run Rust unit tests
+        run: cargo test -p cogravity-core
+
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      # Build NSIS (-setup.exe) and MSI (.msi) installers plus release CoGravity.exe
+      - name: Build CoGravity Tauri bundle
+        working-directory: crates/cogravity-app
+        run: npx tauri build
+
+      # Stage a self-contained CoGravity-Portable/ folder with `portable.flag` so
+      # spaces.json, Spaces/, and WebView2/ stay inside the extracted directory.
+      - name: Package CoGravity Portable ZIP
+        shell: pwsh
+        run: |
+          $version = (Get-Content -LiteralPath "crates/cogravity-app/src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json).version
+          $stageRoot = "target/release/portable-stage"
+          $pkgDir = Join-Path $stageRoot "CoGravity-Portable"
+          if (Test-Path -LiteralPath $stageRoot) { Remove-Item -LiteralPath $stageRoot -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path $pkgDir | Out-Null
+          Copy-Item -LiteralPath "target/release/CoGravity.exe" -Destination (Join-Path $pkgDir "CoGravity.exe")
+          Copy-Item -LiteralPath "TERMS_AND_DISCLAIMER.txt" -Destination (Join-Path $pkgDir "TERMS_AND_DISCLAIMER.txt")
+          Copy-Item -LiteralPath "LICENSE" -Destination (Join-Path $pkgDir "LICENSE")
+          Copy-Item -LiteralPath "README.md" -Destination (Join-Path $pkgDir "README.md")
+          Set-Content -LiteralPath (Join-Path $pkgDir "portable.flag") -Value "CoGravity Portable Mode`nAll settings (spaces.json), isolated Spaces (Spaces/), and WebView2 cache stay inside this folder.`n" -Encoding UTF8
+          Get-ChildItem -Path "target/release" -Filter "CoGravity_*_x64-portable.zip" -ErrorAction SilentlyContinue | Remove-Item -Force
+          $zipPath = "target/release/CoGravity_${version}_x64-portable.zip"
+          Compress-Archive -Path $pkgDir -DestinationPath $zipPath -Force
+          if (!(Test-Path -LiteralPath $zipPath)) { throw "Portable archive was not created: $zipPath" }
+          Get-Item -LiteralPath $zipPath | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: CoGravity-Windows-x64
+          path: |
+            target/release/CoGravity_*_x64-portable.zip
+            target/release/bundle/nsis/*.exe
+            target/release/bundle/msi/*.msi
+
+      # Publish Portable ZIP, NSIS setup installer, and MSI installer on `v*` tags
+      # with a Vibe-Coder-friendly download guide above GitHub's generated changelog.
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: CoGravity ${{ github.ref_name }} — Parallel Account Spaces for Google Antigravity 2.0
+          generate_release_notes: true
+          body: |
+            ### Which File Should I Download? (Windows x64)
+
+            | Download | Best For | Where Data Lives |
+            | :--- | :--- | :--- |
+            | **`CoGravity_*_x64-portable.zip`** | Zero-install portable folder (extract `CoGravity-Portable\` anywhere and run `CoGravity.exe`) | Inside `CoGravity-Portable\` (`spaces.json`, `Spaces\`, `WebView2\`) |
+            | **`CoGravity_*_x64-setup.exe`** | Standard Windows installation (recommended for most users) | `%APPDATA%\CoGravity\` and `%USERPROFILE%\.cogravity\spaces\` |
+            | **`CoGravity_*_x64_en-US.msi`** | Standard Windows Installer (`.msi`) package | `%APPDATA%\CoGravity\` and `%USERPROFILE%\.cogravity\spaces\` |
+
+            > **Windows SmartScreen Note:** CoGravity is free, open-source MIT software without a paid commercial EV signing certificate. If Windows Defender SmartScreen shows *"Windows protected your PC"* on first launch, click **More info** -> **Run anyway**.
+
+            > **Terms of Use, Fair Use & Legal Disclaimer ("AS IS"):** Installing or running CoGravity requires reviewing and accepting the built-in Terms of Use, Fair Use Policy, Risk Disclosure, and Legal Disclaimer (`TERMS_AND_DISCLAIMER.txt`). CoGravity is strictly for legitimate, authorized single-user accounts; abuse (such as free-tier quota farming or multi-user account sharing) is **strictly forbidden**. Provided **"AS IS"** without warranty under the MIT License — authors and maintainers are not responsible or liable for how anyone uses this software or for any account actions or damages. Independent project; not affiliated with Google LLC.
+
+            ---
+          files: |
+            target/release/CoGravity_*_x64-portable.zip
+            target/release/bundle/nsis/*.exe
+            target/release/bundle/msi/*.msi

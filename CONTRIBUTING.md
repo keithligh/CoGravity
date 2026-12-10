@@ -1,0 +1,54 @@
+# Contributing to CoGravity
+
+Thank you for your interest in improving **CoGravity**!
+
+## Product Philosophy (Read First)
+
+CoGravity is intentionally focused and simple:
+
+- **Audience:** Vibe Coders who work on multiple separate projects in parallel across multiple Google accounts inside the **Google Antigravity 2.0 Windows App** (`Antigravity.exe`).
+- **In Scope:** Frictionless Space creation, rock-solid Windows account/keyring isolation, clean Desktop & Start Menu shortcuts (`0 MB` idle RAM), safe Skills/Plugins/Presets sharing, clear UI feedback, and zero-footprint Portable Mode.
+- **Intentionally Out of Scope:** CLI-only workflows, legacy IDE launchers, local API proxies/quota switchers, automatic Git worktree managers, or background tray daemons. Keeping CoGravity focused is what keeps it simple, trustworthy, and fast.
+
+## Workspace Layout
+
+```text
+CoGravity/
+├── Cargo.toml                         # Rust workspace manifest & release LTO profile
+├── crates/
+│   ├── cogravity-core/                # Pure-Rust Windows isolation, account, ICO, shortcut & process engine
+│   └── cogravity-app/                 # React 19 + TypeScript UI & Tauri v2 desktop/headless shell
+├── docs/
+│   └── SYSTEM_KNOWLEDGE.md            # Empirical Windows & Antigravity 2.0 Hidden Truths
+└── .github/workflows/release.yml      # Windows x64 CI build, test, Clippy & Release pipeline
+```
+
+## Local Verification Checklist (Windows)
+
+Before opening a pull request, please verify all checks pass cleanly on Windows:
+
+```powershell
+# 1. Frontend TypeScript typecheck & production Vite bundle
+Set-Location crates\cogravity-app
+npm install
+npm run build
+
+# 2. Core Rust unit tests
+Set-Location ..\..
+cargo test -p cogravity-core
+
+# 3. Strict workspace Clippy (zero warnings allowed)
+cargo clippy --workspace --all-targets -- -D warnings
+
+# 4. Strict Rustdoc check (zero broken doc comments)
+$env:RUSTDOCFLAGS = "-D warnings"
+cargo doc --no-deps --workspace
+```
+
+If your change affects Windows Portable Mode, also test launching the built binary inside a temporary folder containing an empty `portable.flag` file and verify `WebView2\` is created inside that folder without modifying `%LOCALAPPDATA%\dev.cogravity.app`.
+
+## Pull Request Tips
+
+- Keep PRs small, focused, and backed by unit tests in `cogravity-core` whenever touching path, isolation, account, icon, or shortcut logic.
+- Update [README.md](README.md) or [docs/SYSTEM_KNOWLEDGE.md](docs/SYSTEM_KNOWLEDGE.md) in the same PR if user-facing behavior or Antigravity 2.0 platform invariants change.
+- Never commit personal `.gemini` tokens, `spaces.json` files, or hard-coded user paths.
