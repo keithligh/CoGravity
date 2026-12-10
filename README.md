@@ -7,6 +7,10 @@
   </p>
 
   <p>
+    <strong>English</strong> · <a href="README.zh-TW.md">繁體中文</a> · <a href="README.zh-CN.md">简体中文</a>
+  </p>
+
+  <p>
     <a href="https://github.com/keithligh/CoGravity/releases/tag/v0.1.5"><img src="https://img.shields.io/badge/Release-v0.1.5-10b981?style=flat-square" alt="Release v0.1.5" /></a>
     <a href="https://github.com/keithligh/CoGravity/releases/latest"><img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-6366f1?style=flat-square" alt="Platform Windows 10/11 x64" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT%20%C2%B7%20100%25%20Free-3b82f6?style=flat-square" alt="License MIT 100% Free" /></a>
@@ -267,6 +271,7 @@ CoGravity is 100% free and open source. If it helps you stay in flow across your
 
 ## Project Documents
 
+- [**繁體中文說明 (README.zh-TW.md)**](README.zh-TW.md) · [**简体中文说明 (README.zh-CN.md)**](README.zh-CN.md) — Traditional Chinese and Simplified Chinese translations of this README (English `README.md` is primary)
 - [**TERMS_AND_DISCLAIMER.txt**](TERMS_AND_DISCLAIMER.txt) — Canonical plain-text Terms of Use, Fair Use Policy, Risk Disclosure, Legal Disclaimer & MIT License (bundled in installers and Portable ZIP)
 - [**SECURITY.md**](SECURITY.md) — Privacy model, credential isolation guarantees, and vulnerability reporting
 - [**CONTRIBUTING.md**](CONTRIBUTING.md) — Product philosophy, workspace architecture, and contributor checklist
