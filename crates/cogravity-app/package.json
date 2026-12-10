@@ -1,7 +1,7 @@
 {
   "name": "cogravity-app",
   "private": true,
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "React + Tauri v2 frontend for CoGravity — parallel Google Antigravity 2.0 Spaces for Vibe Coders.",
   "type": "module",
   "scripts": {

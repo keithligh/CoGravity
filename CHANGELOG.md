@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.1.6 — Offline WebView2 CSP, Least-Privilege CI & State-Consistency Hardening
 
 - **Security Hardening (Offline WebView2 CSP, Pinned PowerShell & Least-Privilege CI):** Replaced `"csp": null` in `tauri.conf.json` with a strict offline WebView2 Content Security Policy (`default-src 'self'`, `script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`); pinned Windows `.lnk` shortcut creation to `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe` alongside `explorer.exe` and `rundll32.exe`; and separated GitHub Actions `build-windows` (`permissions: contents: read`) from a tag-gated `publish-release` job (`permissions: contents: write`).
 - **State Consistency, Polling Serialization & Trilingual Error Polish:** Reconciled shared-skill NTFS junctions immediately when editing a stopped Space (`sync_stopped_space_shared_skills`), preserved same-named `.lnk` files during punctuation-only renames with disk-synced shortcut rollback on failure, serialized and generation-guarded 3-second dashboard polling in `App.tsx`, mirrored sanitized `.lnk` shortcut collision checks inline in the Create/Edit Space modal, and added `zh-TW`/`zh-CN` localization rules for direct launch, shortcut, and system-binary errors.

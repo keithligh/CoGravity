@@ -445,7 +445,7 @@ export default function App() {
 
   const [initialLoaded, setInitialLoaded] = useState(!desktopBridge);
   const [dashboard, setDashboard] = useState<DashboardState>(() => ({
-    appVersion: "0.1.5",
+    appVersion: "0.1.6",
     portableMode: false,
     uiLanguage: DEFAULT_UI_LANGUAGE,
     termsAccepted: desktopBridge
