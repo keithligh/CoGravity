@@ -1,4 +1,4 @@
-# System Knowledge — CoGravity
+# System Knowledge: CoGravity
 
 Platform Hidden Truths discovered empirically on Windows 11 with Google Antigravity 2.0 (`v2.39.0`). Every entry names the active code `Reader:` that encodes it.
 
@@ -41,3 +41,7 @@ Platform Hidden Truths discovered empirically on Windows 11 with Google Antigrav
 ## 10. Windows `taskkill /T /F` Child-Exit Race & Kernel Rundown Latency on Electron Shutdown
 - **Fact:** Windows `taskkill /PID <root> /T` without `/F` fails on windowless Chromium/Electron and `language_server.exe` child processes, while `taskkill /PID <root> /T /F` snapshots child PIDs before killing them and returns exit code `128` (`Reason: There is no running instance of the task`) whenever a child exits mid-shutdown on its own. Furthermore, `sysinfo` (`NtQuerySystemInformation`) continues listing a terminated multi-GB Electron process for tens to hundreds of milliseconds during Windows kernel VAD/handle-table rundown. Clean Space shutdown must post Win32 `WM_CLOSE` (`PostMessageW`) directly to visible top-level Space windows, escalate to Win32 `OpenProcess(PROCESS_TERMINATE | PROCESS_SYNCHRONIZE)` + `TerminateProcess` + `WaitForSingleObject` (silently skipping already-exited PIDs), and verify liveness via `WaitForSingleObject(handle, 0)` / `GetExitCodeProcess != STILL_ACTIVE`.
 - **Reader:** `crates/cogravity-core/src/process.rs`
+
+## 11. Windows Antigravity 2.0 Proxy `CN=antigravity CA` vs Go `gh.exe` False Keyring Error
+- **Fact:** On Windows, Antigravity 2.0's agent command runner injects a local TLS-inspecting proxy (`http_proxy`/`https_proxy`) signed by `CN=antigravity CA` (`%TEMP%\proxy_cert_*.pem`, passed via `SSL_CERT_FILE`, `GIT_SSL_CAINFO`, and `CURL_CA_BUNDLE`, not installed in Windows `Cert:\CurrentUser\Root`). While `git` trusts `GIT_SSL_CAINFO` and works natively with shared Git Credential Manager credentials across CoGravity Spaces, Go binaries on Windows (`gh.exe`) ignore `SSL_CERT_FILE` and fail TLS (`x509: certificate signed by unknown authority`), causing `gh auth status` to falsely print `"The token in keyring is invalid"` even when `gh auth token` returns a valid shared keyring token; Windows Schannel `curl.exe` likewise fails with `exit 60 (SEC_E_UNTRUSTED_ROOT)`. CoGravity must never install local proxy CAs into the Windows OS Root store; instead, `extras/windows-github-bridge` routes GitHub REST/GraphQL calls through in-memory `gh auth token` + PowerShell `Invoke-RestMethod` while keeping `git` and `gh` shared across Spaces.
+- **Reader:** `extras/windows-github-bridge/rules/AGENTS.md`, `crates/cogravity-core/src/process.rs`

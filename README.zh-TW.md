@@ -3,7 +3,7 @@
   <h1>CoGravity</h1>
   <p>
     <strong>在一台 Windows 電腦上同時並排執行 2、3 個以上 Google Antigravity 2.0 帳號。</strong><br />
-    100% <strong>帳號隔離（Account Isolation）</strong> — <em>絕非</em>帳號共用池。一鍵啟動、彩色徽章桌面捷徑、背景 <code>0 MB</code> 記憶體佔用，專為新一代重度 Vibe Coders 打造。
+    100% <strong>帳號隔離（Account Isolation）</strong>，<em>絕非</em>帳號共用池。一鍵啟動、彩色徽章桌面捷徑、背景 <code>0 MB</code> 記憶體佔用，專為新一代重度 Vibe Coders 打造。
   </p>
 
   <p>
@@ -43,22 +43,22 @@
 <a id="why-cogravity"></a>
 ## 專為重度 Antigravity 2.0 Vibe Coders 打造
 
-如果您每天都在 **Google Antigravity 2.0 的 Agent Mode** 中高速開發，並同時擁有數個個人付費訂閱帳號 — 或需要將個人 Google 帳號與經授權的工作／客戶 Google Workspace 帳號乾淨隔離 — 您一定希望在 **同一台 Windows 電腦** 上讓各個帳號與專案並排執行，而不必反覆登出或讓工作區互相干擾。
+如果您每天都在 **Google Antigravity 2.0 的 Agent Mode** 中高速開發，並同時擁有數個個人付費訂閱帳號，或需要將個人 Google 帳號與經授權的工作／客戶 Google Workspace 帳號乾淨隔離，您一定希望在 **同一台 Windows 電腦** 上讓各個帳號與專案並排執行，而不必反覆登出或讓工作區互相干擾。
 
 您不需要為了切換帳號而中斷開發心流、研究複雜的命令列參數、安裝來路不明的本機 API 代理，或冒著覆寫主程式 Antigravity 2.0 設定的風險。
 
 > [!IMPORTANT]
-> **100% 帳號隔離 — 絕無帳號共用池（Zero Account Pooling）：** CoGravity **不做**帳號池、額度合併、憑證輪替或 API 代理。本專案做的恰恰相反：**嚴格的帳號隔離（Account Isolation）**。這個專案裡完全沒有任何與帳號池相關的功能 — 每個空間只是以獨立且未修改的官方 `Antigravity.exe` 視窗啟動，綁定單一獨立的 Google 帳號與獨立專案，就像各自獨立的 Chrome 瀏覽器設定檔一樣。
+> **100% 帳號隔離，絕無帳號共用池（Zero Account Pooling）：** CoGravity **不做**帳號池、額度合併、憑證輪替或 API 代理。本專案做的恰恰相反：**嚴格的帳號隔離（Account Isolation）**。這個專案裡完全沒有任何與帳號池相關的功能，每個空間只是以獨立且未修改的官方 `Antigravity.exe` 視窗啟動，綁定單一獨立的 Google 帳號與獨立專案，就像各自獨立的 Chrome 瀏覽器設定檔一樣。
 
 **CoGravity 在底層自動處理所有 Windows 系統細節，讓您專心開發：**
 
 | | 開箱即用的核心體驗 |
 | :--- | :--- |
-| **一鍵建立平行空間** | 3 秒鐘即可為每個 Google 帳號建立專屬**空間**。每個空間各自擁有獨立的 Google 登入、對話紀錄與 Antigravity 2.0 專案側邊欄 — 同時讓您的**主程式 Antigravity 2.0** 維持 100% 原封不動。 |
-| **彩色徽章捷徑（背景 `0 MB` 記憶體）** | 每個空間會在您的桌面（完整支援 OneDrive 備份桌面）與開始功能表 (`Win + S`) 建立專屬色標的 `Antigravity (<Name>).lnk` 圖示。雙擊即可直接開啟對應帳號並立即結束啟動器 — 完全不需要背景常駐程式。 |
+| **一鍵建立平行空間** | 3 秒鐘即可為每個 Google 帳號建立專屬**空間**。每個空間各自擁有獨立的 Google 登入、對話紀錄與 Antigravity 2.0 專案側邊欄，同時讓您的**主程式 Antigravity 2.0** 維持 100% 原封不動。 |
+| **彩色徽章捷徑（背景 `0 MB` 記憶體）** | 每個空間會在您的桌面（完整支援 OneDrive 備份桌面）與開始功能表 (`Win + S`) 建立專屬色標的 `Antigravity (<Name>).lnk` 圖示。雙擊即可直接開啟對應帳號並立即結束啟動器，完全不需要背景常駐程式。 |
 | **安心透明與重複額度提醒** | CoGravity 會在頂部以唯讀方式顯示未被更動的**主程式 Antigravity 2.0** 帳號，自動偵測每個空間登入的 Google 電子郵件，若兩個空間誤登同一帳號會立即提醒，並提供一鍵**切換帳號**而不必刪除空間。 |
-| **安全共用技能、外掛與預設設定** | 勾選單一選項即可透過防誤刪 NTFS 目錄連結安全共用主程式已安裝的 Antigravity 2.0 技能、外掛、Sidecar 與 `node_modules`，並以淨化後的白名單複製權限與模型預設（`Turbo`、沙盒開關、慣用模型 — 自動剝離遠端控制與帳單金鑰），同時維持登入與對話 100% 隔離。 |
-| **真正零殘留可攜模式（Portable Mode）** | 將 `CoGravity-Portable\` 解壓縮至任何 NTFS 磁碟機（本機硬碟、第二顆 SSD 或 NTFS 格式隨身碟）即可直接執行 `CoGravity.exe`。設定檔 (`spaces.json`)、獨立 `Spaces\` 與 WebView2 快取全數留在該資料夾內 — 就算日後搬移或重新命名資料夾也會自動重新對齊 `Spaces\` 路徑。 |
+| **安全共用技能、外掛與預設設定** | 勾選單一選項即可透過防誤刪 NTFS 目錄連結安全共用主程式已安裝的 Antigravity 2.0 技能、外掛、Sidecar 與 `node_modules`，並以淨化後的白名單複製權限與模型預設（`Turbo`、沙盒開關、慣用模型，自動剝離遠端控制與帳單金鑰），同時維持登入與對話 100% 隔離。 |
+| **真正零殘留可攜模式（Portable Mode）** | 將 `CoGravity-Portable\` 解壓縮至任何 NTFS 磁碟機（本機硬碟、第二顆 SSD 或 NTFS 格式隨身碟）即可直接執行 `CoGravity.exe`。設定檔 (`spaces.json`)、獨立 `Spaces\` 與 WebView2 快取全數留在該資料夾內，就算日後搬移或重新命名資料夾也會自動重新對齊 `Spaces\` 路徑。 |
 | **即時 `EN · 繁 · 简` 介面切換** | 預設為**英文**介面，可一鍵切換為**繁體中文**與**簡體中文**，並自動記住您的語言偏好。 |
 
 ---
@@ -66,13 +66,13 @@
 <a id="visual-tour"></a>
 ## 視覺導覽
 
-介面簡潔直覺、一目了然 — 沒有隱藏設定檔，也不需要記憶終端機指令。
+介面簡潔直覺、一目了然：沒有隱藏設定檔，也不需要記憶終端機指令。
 
 <table>
   <tr>
     <td width="50%" valign="top">
       <img src="docs/assets/onboarding-welcome.png" alt="CoGravity 三步驟歡迎指南新手導覽畫面" />
-      <p align="center"><strong>清晰的三步驟引導</strong><br />清楚的初次使用導覽 — 日後隨時可透過 <strong>快速指南</strong> 或 <strong>說明</strong> 內的 <strong>顯示歡迎指南</strong> 重新開啟。</p>
+      <p align="center"><strong>清晰的三步驟引導</strong><br />清楚的初次使用導覽，日後隨時可透過 <strong>快速指南</strong> 或 <strong>說明</strong> 內的 <strong>顯示歡迎指南</strong> 重新開啟。</p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/assets/create-space-modal.png" alt="CoGravity 建立新空間對話框，提供 6 款柔和暗色視窗色調與安全共用選項" />
@@ -85,7 +85,7 @@
       <p align="center"><strong>100% 透明的執行環境資訊</strong><br />隨時開啟 <strong>設定</strong> 檢視或變更目前模式（<code>可攜版</code> 或 <code>安裝版</code>）、偵測到的 <code>Antigravity.exe</code> 路徑與 <code>空間資料夾</code>（附帶一鍵 <strong>開啟資料夾</strong> 與 <strong>複製路徑</strong>），或點擊 <strong>說明</strong> 查看白話運作原理。</p>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/assets/multilingual-cjk.png" alt="CoGravity 繁體中文主畫面與 EN、繁、简 語言切換列" />
+      <img src="docs/assets/multilingual-cjk.png" alt="CoGravity 四空間繁體中文主畫面與 EN、繁、简 語言切換列" />
       <p align="center"><strong>原生 <code>EN · 繁 · 简</code> 語言切換</strong><br />預設英文介面，一鍵切換繁體中文或簡體中文，搭配區域最佳化的 Windows 中文字型排版。</p>
     </td>
   </tr>
@@ -96,16 +96,16 @@
 <a id="download-for-windows"></a>
 ## Windows 版本下載
 
-前往 [**GitHub Releases**](https://github.com/keithligh/CoGravity/releases/latest) 取得最新版 Windows x64 執行檔 — 完全免費，由 GitHub Actions 公開自動編譯，每個版本皆提供 SHA-256 校驗碼：
+前往 [**GitHub Releases**](https://github.com/keithligh/CoGravity/releases/latest) 取得最新版 Windows x64 執行檔：完全免費，由 GitHub Actions 公開自動編譯，每個版本皆提供 SHA-256 校驗碼。
 
 | 版本類型 | 最適合的使用情境 | 資料儲存位置 |
 | :--- | :--- | :--- |
-| **[`CoGravity_<version>_x64-portable.zip`](https://github.com/keithligh/CoGravity/releases/latest)** | **免安裝可攜資料夾** — 將 `CoGravity-Portable\` 解壓至任意位置（例如 `D:\Tools\CoGravity-Portable\`）直接執行 `CoGravity.exe`，隨時可搬移或備份。 | 100% 位於 `CoGravity-Portable\` 內（`spaces.json`、`Spaces\`、`WebView2\`）— 完全不寫入系統 `%LOCALAPPDATA%` |
-| **[`CoGravity_<version>_x64-setup.exe`](https://github.com/keithligh/CoGravity/releases/latest)** | **標準 Windows 安裝程式**（多數使用者推薦）— 完整整合開始功能表與乾淨移除支援。 | `%APPDATA%\CoGravity\spaces.json` 與 `%USERPROFILE%\.cogravity\spaces\` |
-| **[`CoGravity_<version>_x64_en-US.msi`](https://github.com/keithligh/CoGravity/releases/latest)** | **Windows MSI 安裝套件** — 適合習慣標準 `.msi` 套件或企業環境部署。 | `%APPDATA%\CoGravity\spaces.json` 與 `%USERPROFILE%\.cogravity\spaces\` |
+| **[`CoGravity_<version>_x64-portable.zip`](https://github.com/keithligh/CoGravity/releases/latest)** | **免安裝可攜資料夾：** 將 `CoGravity-Portable\` 解壓至任意位置（例如 `D:\Tools\CoGravity-Portable\`）直接執行 `CoGravity.exe`，隨時可搬移或備份。 | 100% 位於 `CoGravity-Portable\` 內（`spaces.json`、`Spaces\`、`WebView2\`），完全不寫入系統 `%LOCALAPPDATA%` |
+| **[`CoGravity_<version>_x64-setup.exe`](https://github.com/keithligh/CoGravity/releases/latest)** | **標準 Windows 安裝程式（多數使用者推薦）：** 完整整合開始功能表與乾淨移除支援。 | `%APPDATA%\CoGravity\spaces.json` 與 `%USERPROFILE%\.cogravity\spaces\` |
+| **[`CoGravity_<version>_x64_en-US.msi`](https://github.com/keithligh/CoGravity/releases/latest)** | **Windows MSI 安裝套件：** 適合習慣標準 `.msi` 套件或企業環境部署。 | `%APPDATA%\CoGravity\spaces.json` 與 `%USERPROFILE%\.cogravity\spaces\` |
 
 > [!NOTE]
-> **首次執行 Windows SmartScreen 提示：** CoGravity 是 100% 免費的 MIT 開源軟體，未購買付費商業 EV 程式碼簽章憑證。首次執行時，Windows Defender SmartScreen 可能會顯示 *「Windows 已保護您的電腦」*。點擊 **其他資訊** -> **仍要執行** 即可啟動 — 您也可以在 GitHub Release 頁面核對 SHA-256 雜湊值，或依照下方步驟直接從原始碼本機編譯。
+> **首次執行 Windows SmartScreen 提示：** CoGravity 是 100% 免費的 MIT 開源軟體，未購買付費商業 EV 程式碼簽章憑證。首次執行時，Windows Defender SmartScreen 可能會顯示 *「Windows 已保護您的電腦」*。點擊 **其他資訊** -> **仍要執行** 即可啟動；您也可以在 GitHub Release 頁面核對 SHA-256 雜湊值，或依照下方步驟直接從原始碼本機編譯。
 
 ---
 
@@ -119,22 +119,22 @@
 4. **關閉 CoGravity 並如常開發：** 關閉 CoGravity 後，所有已開啟的 Antigravity 2.0 視窗仍會繼續運作。之後只要直接雙擊彩色徽章 **`Antigravity (<Name>)`** 桌面捷徑（或按 `Win + S` 搜尋）即可直接啟動，背景記憶體佔用為 **`0 MB`**。想再次查看引導時，點擊帳號空間上方的 **快速指南**（或 **說明** 內的 **顯示歡迎指南**）即可。
 
 > [!TIP]
-> **不小心在兩個空間登入了同一個 Google 帳號？** CoGravity 會自動偵測主程式與各空間之間的重複帳號，並顯示警告橫幅與一鍵 **切換帳號** — 僅清除該空間的登入工作階段，您的專案、對話紀錄、色調與桌面捷徑都會完好保留。
+> **不小心在兩個空間登入了同一個 Google 帳號？** CoGravity 會自動偵測主程式與各空間之間的重複帳號，並顯示警告橫幅與一鍵 **切換帳號**，僅清除該空間的登入工作階段，您的專案、對話紀錄、色調與桌面捷徑都會完好保留。
 
 ---
 
 <a id="clean-architecture"></a>
 ## 安心透明的純淨架構 · 永久免費
 
-CoGravity 從第一天起就堅持**簡單、乾淨、透明、值得信賴**的設計原則 — 就像 Google Antigravity 2.0 專屬的 Chrome 多設定檔管理員，絕不做代理劫持或憑證竊取。
+CoGravity 從第一天起就堅持**簡單、乾淨、透明、值得信賴**的設計原則，就像 Google Antigravity 2.0 專屬的 Chrome 多設定檔管理員，絕不做代理劫持或憑證竊取。
 
 | 設計原則 | CoGravity（純淨設定檔啟動器） | 常見的代理／多工中轉工具 |
 | :--- | :--- | :--- |
 | **Antigravity 執行檔** | 啟動 Google **未修改的官方 `Antigravity.exe`**，透過獨立 `--user-data-dir` 與隔離的 `USERPROFILE` / `HOME` 環境變數分離設定檔（詳見[風險揭露](#risk-disclosure)與[底層技術細節](#under-the-hood)） | 常注入 DLL、修補執行檔或封裝非官方客戶端 |
-| **Google 登入與驗證** | 每個空間皆在自己的視窗內使用 **官方 Google 瀏覽器 OAuth 流程** — CoGravity 絕不接觸您的密碼，也不內建 OAuth 用戶端 | 攔截、擷取或跨帳號匯集 OAuth 權杖 |
+| **Google 登入與驗證** | 每個空間皆在自己的視窗內使用 **官方 Google 瀏覽器 OAuth 流程**；CoGravity 絕不接觸您的密碼，也不內建 OAuth 用戶端 | 攔截、擷取或跨帳號匯集 OAuth 權杖 |
 | **API 流量與額度** | **零代理、零中間人攔截、零額度偽造。** 每個空間直接使用各自合法授權的獨立 Google 帳號與訂閱方案 | 透過本機代理轉發 API 請求來輪替或偽造限額 |
 | **網路與遙測** | **零後端／API 呼叫、`0` 數據分析、`0` 追蹤 SDK。** 使用 Windows 原生字型 100% 離線運作（無論互動桌面介面或無介面 `--launch` 捷徑皆為 `0` 外部字型或 CDN 請求） | 經常回傳遙測或連向外部伺服器 |
-| **授權與費用** | **100% 免費開源（[MIT 授權暨原創作者歸屬聲明](LICENSE)）** — 個人與商業用途皆免費、零付費牆、零序號；使用本原始碼須保留對 **Keith Li**（[LinkedIn](https://www.linkedin.com/in/keithlihk/) · [keithli.com](https://keithli.com)）之原創作者歸屬 | 訂閱收費、閉源執行檔或付費解鎖功能 |
+| **授權與費用** | **100% 免費開源（[MIT 授權暨原創作者歸屬聲明](LICENSE)）：** 個人與商業用途皆免費、零付費牆、零序號；使用本原始碼須保留對 **Keith Li**（[LinkedIn](https://www.linkedin.com/in/keithlihk/) · [keithli.com](https://keithli.com)）之原創作者歸屬 | 訂閱收費、閉源執行檔或付費解鎖功能 |
 
 完整的隱私與憑證隔離說明請參閱 [**SECURITY.md**](SECURITY.md)，使用前也請務必詳閱下方的 [**合理使用政策、風險揭露與法律免責聲明**](#fair-use-disclaimer)。
 
@@ -147,7 +147,7 @@ CoGravity 從第一天起就堅持**簡單、乾淨、透明、值得信賴**的
 
 ### 1. 合理使用範圍（僅限合法授權之個人帳號）
 
-CoGravity 僅作為本機 Windows 設定檔與捷徑管理工具，專為**單一自然人合法授權的多帳號平行工作流程**而提供 — 例如在獨立專案上並排使用您個人合法付費的多個 Google AI / Antigravity 訂閱方案，或在同一台 Windows 電腦上將個人 Google 帳號與經授權的工作／客戶 Google Workspace 帳號乾淨隔離。
+CoGravity 僅作為本機 Windows 設定檔與捷徑管理工具，專為**單一自然人合法授權的多帳號平行工作流程**而提供，例如在獨立專案上並排使用您個人合法付費的多個 Google AI / Antigravity 訂閱方案，或在同一台 Windows 電腦上將個人 Google 帳號與經授權的工作／客戶 Google Workspace 帳號乾淨隔離。
 
 您必須對所登入的每一個 Google 帳號持有有效且合法的使用授權，並完整遵守 [Google 服務條款](https://policies.google.com/terms)、[Google Antigravity 附加服務條款](https://antigravity.google/terms)（包含第 6 條）、所有適用的第三方模型供應商條款，以及任何適用的雇主或 Google Workspace 管理員政策。
 
@@ -172,7 +172,7 @@ CoGravity 僅作為本機 Windows 設定檔與捷徑管理工具，專為**單�
 ### 4. 無擔保免責聲明、責任限制與使用者單獨責任
 
 - **依「現況 (AS IS)」提供，無任何擔保：** 依據 [MIT 授權條款](LICENSE)，CoGravity 係嚴格按 **「現況 (AS IS)」與「可用現狀 (AS AVAILABLE)」提供，不附帶任何明示或默示之擔保**，包含但不限於適售性、特定用途適用性、未侵權、正確性或與 Google Antigravity 持續相容之擔保。
-- **對他人使用本軟體的方式不負任何責任：** **CoGravity 的作者、維護者與貢獻者不對任何使用者或第三方選擇如何使用或濫用本軟體承擔任何責任或義務。** 在適用法律允許的最大範圍內，不論基於契約、侵權、過失、無過失責任或其他任何法律理論，作者、維護者與貢獻者在任何情況下均不對因 CoGravity 或使用／無法使用本軟體所引起的任何索賠、損失，或直接、間接、附帶、特殊、懲罰性或衍生損害負責 — 包含但不限於 **Antigravity 存取受限、帳號標記、停權、封鎖、額度或訂閱損失、憑證外洩、資料遺失或業務中斷**。
+- **對他人使用本軟體的方式不負任何責任：** **CoGravity 的作者、維護者與貢獻者不對任何使用者或第三方選擇如何使用或濫用本軟體承擔任何責任或義務。** 在適用法律允許的最大範圍內，不論基於契約、侵權、過失、無過失責任或其他任何法律理論，作者、維護者與貢獻者在任何情況下均不對因 CoGravity 或使用／無法使用本軟體所引起的任何索賠、損失，或直接、間接、附帶、特殊、懲罰性或衍生損害負責（包含但不限於 **Antigravity 存取受限、帳號標記、停權、封鎖、額度或訂閱損失、憑證外洩、資料遺失或業務中斷**）。
 - **使用者單獨責任與免責補償：** 下載、編譯、安裝或執行 CoGravity，即表示您確認**完全自行承擔所有風險**，您單獨對您的帳號、行為及遵守所有第三方條款與適用法律負責；且在適用法律允許的最大範圍內，您同意就因您濫用本軟體或違反第三方條款／法律所衍生的任何索賠、責任或損害，使作者、維護者與貢獻者免受損害並承擔補償責任。
 - **不支援濫用與隨時終止權利：** 維護者不對任何濫用或違反條款的使用提供技術支援，並保留隨時修改、暫停、停止開發 CoGravity 或下架發行版本之權利，恕不另行通知。
 - **授權範圍界線：** [MIT 授權條款](LICENSE) 僅規範 CoGravity 自身原始碼的著作權授權，並不授予 Google 或任何第三方服務條款下的任何權利、許可、背書或豁免。
@@ -190,10 +190,10 @@ CoGravity 為獨立的社群開發開源工具，**與 Google LLC 或 Alphabet I
 
 ```mermaid
 flowchart LR
-    Primary["主程式 Antigravity 2.0 (帳號 1 · 專案 A — 原封不動)"]
+    Primary["主程式 Antigravity 2.0 (帳號 1 · 專案 A，原封不動)"]
     Shared["主機技能、外掛與 Sidecar (選用防誤刪 NTFS 目錄連結)"]
-    Space2["CoGravity 空間 2 (帳號 2 · 專案 B — 獨立設定檔與金鑰隔離)"]
-    Space3["CoGravity 空間 3 (帳號 3 · 專案 C — 獨立設定檔與金鑰隔離)"]
+    Space2["CoGravity 空間 2 (帳號 2 · 專案 B，獨立設定檔與金鑰隔離)"]
+    Space3["CoGravity 空間 3 (帳號 3 · 專案 C，獨立設定檔與金鑰隔離)"]
     Shortcut2["彩色徽章桌面捷徑 (背景 0 MB 記憶體)"]
     Shortcut3["彩色徽章桌面捷徑 (背景 0 MB 記憶體)"]
 
@@ -208,7 +208,7 @@ flowchart LR
 
 | Windows / Antigravity 2.0 系統細節 | CoGravity 如何自動處理 |
 | :--- | :--- |
-| **Windows 認證管理員衝突 (`gemini:antigravity`)** | 隔離 `USERPROFILE` / `HOME` 並注入 `SSH_CONNECTION`，且於啟動時更新 `-keyring-unavailable` 快取標記（`jetski-standalone-keyring-unavailable`、`antigravity-keyring-unavailable`、`jetski-cli-keyring-unavailable`），讓 `compositeTokenStorage` 將 OAuth 權杖私密存於各空間內 — 絕不設定 `WSL_INTEROP=1`，確保原生 Windows 工具不會誤判為 WSL。 |
+| **Windows 認證管理員衝突 (`gemini:antigravity`)** | 隔離 `USERPROFILE` / `HOME` 並注入 `SSH_CONNECTION`，且於啟動時更新 `-keyring-unavailable` 快取標記（`jetski-standalone-keyring-unavailable`、`antigravity-keyring-unavailable`、`jetski-cli-keyring-unavailable`），讓 `compositeTokenStorage` 將 OAuth 權杖私密存於各空間內，同時絕不設定 `WSL_INTEROP=1`，確保原生 Windows 工具不會誤判為 WSL。 |
 | **Agent 終端機開發工具 (`npm`、`git`、`cargo`、瀏覽器)** | 完整保留真實 Windows `APPDATA`、`LOCALAPPDATA` 與 `PATH`，讓 Antigravity 2.0 Agent 終端機中的所有 CLI 工具、SDK 快取與瀏覽器運作體驗與主程式完全一致。 |
 | **OneDrive 重新導向的桌面與文件資料夾** | 透過 `SHGetKnownFolderPath`（`directories::UserDirs`）解析真實 Windows 已知資料夾（`FOLDERID_Desktop`、`Documents`、`Downloads`），即使開啟 OneDrive 備份也能確保桌面捷徑與資料夾連結正常運作。 |
 | **Windows 檔案總管 `IconCache.db` 舊圖示快取** | 以純 Rust（零外部影像套件）將反鋸齒空間彩色徽章直接合成至 `resources\app.asar.unpacked\icon.ico` 的 32-bpp BGRA DIB 圖幀，並輸出為 `<space>\space-<theme>.ico`，切換色調後檔案總管立即更新徽章。 |
@@ -217,7 +217,7 @@ flowchart LR
 | **乾淨結束與官方更新後自動修復** | 次要空間預設寫入 `runInBackground: "false"`，關閉視窗即可乾淨結束對應的 `language_server.exe` 並抑制衝突的背景自動更新重啟；每次啟動也會比對 `Antigravity.exe` 版本指紋，於 Google 更新 Antigravity 2.0 後自動清理過期崩潰鎖定檔與暫存快取。 |
 | **精準帳號與權杖過期偵測** | 嚴格唯讀解析 `app_storage.json`、`google_accounts.json` 與 Go `StoredToken` JSON（`id_token_email` 搭配 `refresh_token` 感知檢查），避免在具有自動刷新 `refresh_token` 時誤報「請重新登入」。 |
 | **防損毀原子寫入設定檔** | 寫入 `spaces.json`、`config.json` 與 `app_storage.json` 時皆採用同目錄 `.tmp` + `sync_data()` + 原子置換，即使突然斷電或當機也不會損毀設定檔。 |
-| **真正零殘留、可任意搬移的可攜模式** | 當 `CoGravity.exe` 同目錄存在 `portable.flag` 時，搬移或改名資料夾後會自動重新定位 `Spaces\`，並透過 Tauri v2 單一視窗 API `WebviewWindowBuilder::data_directory(<portable>\WebView2)` 隔離瀏覽器資料 — 完全不碰 `%LOCALAPPDATA%\dev.cogravity.app`，也不會向啟動的 `Antigravity.exe` 子行程外洩全域 `WEBVIEW2_USER_DATA_FOLDER`。 |
+| **真正零殘留、可任意搬移的可攜模式** | 當 `CoGravity.exe` 同目錄存在 `portable.flag` 時，搬移或改名資料夾後會自動重新定位 `Spaces\`，並透過 Tauri v2 單一視窗 API `WebviewWindowBuilder::data_directory(<portable>\WebView2)` 隔離瀏覽器資料，完全不碰 `%LOCALAPPDATA%\dev.cogravity.app`，也不會向啟動的 `Antigravity.exe` 子行程外洩全域 `WEBVIEW2_USER_DATA_FOLDER`。 |
 
 ### 空間的實際磁碟目錄結構
 
@@ -239,6 +239,8 @@ flowchart LR
   絕不會。主程式 Antigravity 2.0 對 CoGravity 而言是嚴格唯讀的（僅用於顯示主帳號信箱以防止重複額度，以及依您勾選建立安全的技能／外掛共用連結）。
 - **我可以同時開啟 2、3 或 4 個 Antigravity 2.0 視窗嗎？**  
   可以。每個空間都以獨立分離的 `Antigravity.exe` 行程樹運作，各自具備獨立的 `--user-data-dir`、隔離的 `.gemini` 權杖目錄與柔和視窗色調。
+- **Git 與 GitHub CLI (`gh`) 會跨空間共用嗎？為什麼在 Windows Antigravity 2.0 裡執行 `gh auth status` 會顯示 `The token in keyring is invalid`？**  
+  會的，`git` 與 `gh` 會跨所有空間共用（`GIT_CONFIG_GLOBAL`、`%APPDATA%\GitHub CLI` 與 Windows 認證管理員都原封保留，CoGravity 只隔離 Google Antigravity OAuth），所以 `git push` 與 `git pull` 開箱即用。在 Windows 版 Antigravity 2.0 的 Agent 終端機中，由 Go 編譯的 `gh.exe` 會忽略本機代理的 `SSL_CERT_FILE`，導致 TLS `x509` 錯誤被 `gh auth status` 誤報成 `"The token in keyring is invalid"`（即使您的權杖完全有效）。只要將選用的 [**`extras/windows-github-bridge`**](extras/windows-github-bridge) 外掛複製一次至 `%USERPROFILE%\.gemini\config\plugins\windows-github-bridge\`（CoGravity 會透過 `plugins` NTFS 目錄連結自動同步至全部空間），Agent 就會直接使用 `git` 並以記憶體中的 `gh auth token` 搭配 PowerShell `Invoke-RestMethod` 呼叫 `https://api.github.com`，不再誤跳登入提示。
 - **Google 更新 Antigravity 2.0 之後會怎樣？**  
   CoGravity 會在下次啟動空間時偵測到新的 `Antigravity.exe` 檔案／版本指紋，並在開啟視窗前自動清理過期的崩潰鎖定檔與暫存快取。
 - **我之後可以把 `CoGravity-Portable` 資料夾搬移或複製到其他磁碟機嗎？**  
@@ -246,7 +248,7 @@ flowchart LR
 - **刪除一個空間時，我共用的技能、外掛或 `Documents` 資料會被刪掉嗎？**  
   完全不會受影響。CoGravity 一定會先解除所有 NTFS 目錄連結，才會移除該空間資料夾。
 - **CoGravity 能保證我的 Google 帳號絕對不會被標記或限制嗎？**  
-  不能。在架構上，CoGravity 啟動 Google 未修改的官方 `Antigravity.exe`、使用官方 Google 瀏覽器 OAuth，且完全不做代理、憑證擷取或額度共用池 — 不會修改 Google 軟體或攔截流量。然而，Google LLC 對其服務條款的解釋與執行擁有唯一裁量權，CoGravity 不對合規性作任何法律保證，嚴格禁止任何濫用行為（例如刷取免費額度或多人共享個人帳號），且您須完全自行承擔使用風險；詳見 [**合理使用政策、風險揭露與法律免責聲明**](#fair-use-disclaimer)。
+  不能。在架構上，CoGravity 啟動 Google 未修改的官方 `Antigravity.exe`、使用官方 Google 瀏覽器 OAuth，且完全不做代理、憑證擷取或額度共用池，不會修改 Google 軟體或攔截流量。然而，Google LLC 對其服務條款的解釋與執行擁有唯一裁量權，CoGravity 不對合規性作任何法律保證，嚴格禁止任何濫用行為（例如刷取免費額度或多人共享個人帳號），且您須完全自行承擔使用風險；詳見 [**合理使用政策、風險揭露與法律免責聲明**](#fair-use-disclaimer)。
 
 ---
 
@@ -276,22 +278,23 @@ npx tauri build
 
 ## 支持 CoGravity
 
-CoGravity 100% 免費且完全開源。如果它能讓您在多個並行的 Antigravity 2.0 工作區之間順暢保持心流，歡迎 [**★ 前往 GitHub 為本專案點一顆 Star**](https://github.com/keithligh/CoGravity) 並分享給身邊的 Vibe Coders — 您的 Star 能幫助更多人找到乾淨透明的帳號隔離啟動器。
+CoGravity 100% 免費且完全開源。如果它能讓您在多個並行的 Antigravity 2.0 工作區之間順暢保持心流，歡迎 [**★ 前往 GitHub 為本專案點一顆 Star**](https://github.com/keithligh/CoGravity) 並分享給身邊的 Vibe Coders，您的 Star 能幫助更多人找到乾淨透明的帳號隔離啟動器。
 
 ---
 
 ## 專案文件
 
-- [**English README (Primary)**](README.md) · [**简体中文说明 (README.zh-CN.md)**](README.zh-CN.md) — 英文主說明文件與簡體中文翻譯
-- [**TERMS_AND_DISCLAIMER.txt**](TERMS_AND_DISCLAIMER.txt) — 具法律效力之英文純文字使用條款、合理使用政策、風險揭露、免責聲明與 MIT 授權（隨安裝程式與可攜 ZIP 一同封裝）
-- [**SECURITY.md**](SECURITY.md) — 隱私保護模型、憑證隔離保證與安全性回報方式
-- [**CONTRIBUTING.md**](CONTRIBUTING.md) — 產品理念、工作區架構與貢獻檢核清單
-- [**CHANGELOG.md**](CHANGELOG.md) — 完整版本歷史與更新重點
-- [**docs/SYSTEM_KNOWLEDGE.md**](docs/SYSTEM_KNOWLEDGE.md) — 實證記錄於程式碼中的 Windows 與 Antigravity 2.0 平台關鍵真相
-- [**LICENSE**](LICENSE) — 附帶原創作者歸屬要求之 MIT 授權條款（原創作者：**Keith Li** — [LinkedIn](https://www.linkedin.com/in/keithlihk/) · [keithli.com](https://keithli.com)；使用本原始碼須保留原創作者歸屬聲明）
+- [**English README (Primary)**](README.md) · [**简体中文说明 (README.zh-CN.md)**](README.zh-CN.md)：英文主說明文件與簡體中文翻譯
+- [**Windows GitHub CLI Bridge 外掛 (extras/windows-github-bridge)**](extras/windows-github-bridge)：選用 Antigravity 2.0 外掛，避免 Windows 代理導致 `gh auth status` 誤報 `"The token in keyring is invalid"`
+- [**TERMS_AND_DISCLAIMER.txt**](TERMS_AND_DISCLAIMER.txt)：具法律效力之英文純文字使用條款、合理使用政策、風險揭露、免責聲明與 MIT 授權（隨安裝程式與可攜 ZIP 一同封裝）
+- [**SECURITY.md**](SECURITY.md)：隱私保護模型、憑證隔離保證與安全性回報方式
+- [**CONTRIBUTING.md**](CONTRIBUTING.md)：產品理念、工作區架構與貢獻檢核清單
+- [**CHANGELOG.md**](CHANGELOG.md)：完整版本歷史與更新重點
+- [**docs/SYSTEM_KNOWLEDGE.md**](docs/SYSTEM_KNOWLEDGE.md)：實證記錄於程式碼中的 Windows 與 Antigravity 2.0 平台關鍵真相
+- [**LICENSE**](LICENSE)：附帶原創作者歸屬要求之 MIT 授權條款（原創作者：**Keith Li**，[LinkedIn](https://www.linkedin.com/in/keithlihk/) · [keithli.com](https://keithli.com)；使用本原始碼須保留原創作者歸屬聲明）
 
 ---
 
 <p align="center">
-  <em>由 <a href="https://www.linkedin.com/in/keithlihk/">Keith Li</a>（<a href="https://keithli.com">keithli.com</a>）原創打造。CoGravity 為獨立開源工具，依據 <a href="LICENSE">附帶原創作者歸屬要求之 MIT 授權條款</a> 按「現況 (AS IS)」無擔保提供（該授權僅規範 CoGravity 原始碼，不授予第三方條款下之任何權利）。本專案與 Google LLC 絕無關聯或背書關係 — 使用者須自行承擔全部風險並單獨負責遵守 Google 服務條款。</em>
+  <em>由 <a href="https://www.linkedin.com/in/keithlihk/">Keith Li</a>（<a href="https://keithli.com">keithli.com</a>）原創打造。CoGravity 為獨立開源工具，依據 <a href="LICENSE">附帶原創作者歸屬要求之 MIT 授權條款</a> 按「現況 (AS IS)」無擔保提供（該授權僅規範 CoGravity 原始碼，不授予第三方條款下之任何權利）。本專案與 Google LLC 絕無關聯或背書關係；使用者須自行承擔全部風險並單獨負責遵守 Google 服務條款。</em>
 </p>

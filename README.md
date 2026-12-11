@@ -3,7 +3,7 @@
   <h1>CoGravity</h1>
   <p>
     <strong>Run 2, 3, or more Google Antigravity 2.0 accounts side-by-side on one Windows PC.</strong><br />
-    100% <strong>Account Isolation</strong> — <em>not</em> account pooling. One click. Color-badged Desktop shortcuts. <code>0 MB</code> background RAM. Built for the new generation of heavy Vibe Coders.
+    100% <strong>Account Isolation</strong>, <em>not</em> account pooling. One click. Color-badged Desktop shortcuts. <code>0 MB</code> background RAM. Built for the new generation of heavy Vibe Coders.
   </p>
 
   <p>
@@ -42,35 +42,35 @@
 
 ## Built for Heavy Antigravity 2.0 Vibe Coders
 
-If you build software in **Google Antigravity 2.0's Agent Mode** all day across separate paid subscriptions you personally own — or keep a personal Google account cleanly separated from an authorized work or client Google Workspace account — you want each account and project running side-by-side on the **same Windows machine** without constant sign-outs or cross-contaminated workspaces.
+If you build software in **Google Antigravity 2.0's Agent Mode** all day across separate paid subscriptions you personally own, or keep a personal Google account cleanly separated from an authorized work or client Google Workspace account, you want each account and project running side-by-side on the **same Windows machine** without constant sign-outs or cross-contaminated workspaces.
 
 You should not have to sign out and lose momentum, wrestle with terminal flags, run sketchy local API proxies, or risk overwriting your main Antigravity 2.0 account.
 
 > [!IMPORTANT]
-> **100% Account Isolation — Zero Account Pooling:** CoGravity does **not** do account pooling, quota merging, token rotation, or API proxying. This project is the exact opposite: **strict account isolation**. There is nothing about account pooling in CoGravity — every Space simply launches its own independent, unmodified official `Antigravity.exe` window tied to one separate Google account and its own separate projects, just like separate Chrome Browser Profiles.
+> **100% Account Isolation, Zero Account Pooling:** CoGravity does **not** do account pooling, quota merging, token rotation, or API proxying. This project is the exact opposite: **strict account isolation**. There is nothing about account pooling in CoGravity. Every Space simply launches its own independent, unmodified official `Antigravity.exe` window tied to one separate Google account and its own separate projects, just like separate Chrome Browser Profiles.
 
 **CoGravity handles every Windows detail automatically under the hood and gets out of your way:**
 
 | | What You Get Out of the Box |
 | :--- | :--- |
-| **One-Click Parallel Spaces** | Create a dedicated **Space** for each Google account in 3 seconds. Every Space has its own Google login, chat history, and independent Projects sidebar inside Antigravity 2.0 — while your **Primary Antigravity 2.0** installation stays 100% untouched. |
-| **Color-Badged Shortcuts (`0 MB` Idle RAM)** | Each Space creates a distinct color-badged `Antigravity (<Name>).lnk` icon on your Desktop (including OneDrive-backed Desktops) and Start Menu (`Win + S`). Double-clicking launches that account directly and exits the launcher immediately — zero tray daemon required. |
+| **One-Click Parallel Spaces** | Create a dedicated **Space** for each Google account in 3 seconds. Every Space has its own Google login, chat history, and independent Projects sidebar inside Antigravity 2.0, while your **Primary Antigravity 2.0** installation stays 100% untouched. |
+| **Color-Badged Shortcuts (`0 MB` Idle RAM)** | Each Space creates a distinct color-badged `Antigravity (<Name>).lnk` icon on your Desktop (including OneDrive-backed Desktops) and Start Menu (`Win + S`). Double-clicking launches that account directly and exits the launcher immediately, with zero tray daemon required. |
 | **Peace of Mind & Duplicate-Quota Guard** | CoGravity displays your untouched **Primary Antigravity 2.0** account read-only at the top, detects each Space's signed-in Google email automatically, warns immediately if two Spaces share the same Google account quota, and gives you 1-click **Switch Account** without deleting your Space. |
-| **Safe Skills, Plugins & Presets Sharing** | One checkbox safely links your installed Antigravity 2.0 skills, plugins, sidecars, and `node_modules` and seeds a sanitized copy of your permission & model presets (`Turbo`, sandbox toggle, preferred models — stripping remote-control and billing keys) while logins and chats remain 100% isolated. |
-| **True Zero-Footprint Portable Mode** | Extract `CoGravity-Portable\` onto any NTFS drive (local drive, second SSD, or NTFS-formatted USB drive) and run `CoGravity.exe`. Settings (`spaces.json`), isolated `Spaces\`, and WebView2 cache stay strictly inside that folder — automatically re-anchoring `Spaces\` if you ever move or rename the folder. |
+| **Safe Skills, Plugins & Presets Sharing** | One checkbox safely links your installed Antigravity 2.0 skills, plugins, sidecars, and `node_modules` and seeds a sanitized copy of your permission & model presets (`Turbo`, sandbox toggle, preferred models, stripping remote-control and billing keys) while logins and chats remain 100% isolated. |
+| **True Zero-Footprint Portable Mode** | Extract `CoGravity-Portable\` onto any NTFS drive (local drive, second SSD, or NTFS-formatted USB drive) and run `CoGravity.exe`. Settings (`spaces.json`), isolated `Spaces\`, and WebView2 cache stay strictly inside that folder, automatically re-anchoring `Spaces\` if you ever move or rename the folder. |
 | **Instant `EN · 繁 · 简` UI Toggle** | Defaults cleanly to **English**, with 1-click switching to **Traditional Chinese (`繁體中文`)** and **Simplified Chinese (`简体中文`)** remembered across launches. |
 
 ---
 
 ## Visual Tour
 
-Everything is clean, plain-English, and visible at a glance — no hidden config files, no terminal guesswork.
+Everything is clean, plain-English, and visible at a glance: no hidden config files and no terminal guesswork.
 
 <table>
   <tr>
     <td width="50%" valign="top">
       <img src="docs/assets/onboarding-welcome.png" alt="CoGravity 3-step guided Welcome Guide onboarding screen" />
-      <p align="center"><strong>Guided 3-Step Onboarding</strong><br />Clear first-run walkthrough — reopenable anytime via <strong>Quick Guide</strong> or <strong>Show Welcome Guide</strong> inside <strong>Help</strong>.</p>
+      <p align="center"><strong>Guided 3-Step Onboarding</strong><br />Clear first-run walkthrough, reopenable anytime via <strong>Quick Guide</strong> or <strong>Show Welcome Guide</strong> inside <strong>Help</strong>.</p>
     </td>
     <td width="50%" valign="top">
       <img src="docs/assets/create-space-modal.png" alt="CoGravity Create a New Space dialog with 6 subtle dark window tints and safe sharing toggles" />
@@ -83,7 +83,7 @@ Everything is clean, plain-English, and visible at a glance — no hidden config
       <p align="center"><strong>100% Transparent Runtime Details</strong><br />Open <strong>Settings</strong> anytime to inspect or change your exact mode (<code>Portable</code> vs <code>Installed</code>), detected <code>Antigravity.exe</code> path, and <code>Spaces Folder</code> (with 1-click <strong>Open Folder</strong> and <strong>Copy Path</strong>), or click <strong>Help</strong> for a plain-English overview.</p>
     </td>
     <td width="50%" valign="top">
-      <img src="docs/assets/multilingual-cjk.png" alt="CoGravity dashboard in Traditional Chinese with EN, Traditional Chinese, and Simplified Chinese toggle" />
+      <img src="docs/assets/multilingual-cjk.png" alt="CoGravity 4-Space dashboard in Traditional Chinese with EN, Traditional Chinese, and Simplified Chinese toggle" />
       <p align="center"><strong>Native <code>EN · 繁 · 简</code> Language Toggle</strong><br />Defaults to English; switch to Traditional or Simplified Chinese in one click with region-accurate Windows CJK typography.</p>
     </td>
   </tr>
@@ -93,16 +93,16 @@ Everything is clean, plain-English, and visible at a glance — no hidden config
 
 ## Download for Windows
 
-Grab the latest Windows x64 build from [**GitHub Releases**](https://github.com/keithligh/CoGravity/releases/latest) — completely free, built transparently by GitHub Actions with SHA-256 checksums published on every release:
+Grab the latest Windows x64 build from [**GitHub Releases**](https://github.com/keithligh/CoGravity/releases/latest): completely free, built transparently by GitHub Actions with SHA-256 checksums published on every release.
 
 | Edition | Best For | Where Data Lives |
 | :--- | :--- | :--- |
-| **[`CoGravity_<version>_x64-portable.zip`](https://github.com/keithligh/CoGravity/releases/latest)** | **Zero-install Portable folder** — extract `CoGravity-Portable\` anywhere (e.g., `D:\Tools\CoGravity-Portable\`) and run `CoGravity.exe`. Move or copy anytime. | 100% inside `CoGravity-Portable\` (`spaces.json`, `Spaces\`, `WebView2\`) — zero host `%LOCALAPPDATA%` footprint |
-| **[`CoGravity_<version>_x64-setup.exe`](https://github.com/keithligh/CoGravity/releases/latest)** | **Standard Windows Installer** (recommended for most users) — installs cleanly with Start Menu integration. | `%APPDATA%\CoGravity\spaces.json` and `%USERPROFILE%\.cogravity\spaces\` |
-| **[`CoGravity_<version>_x64_en-US.msi`](https://github.com/keithligh/CoGravity/releases/latest)** | **Windows MSI Package** — standard `.msi` installer for preference or managed PCs. | `%APPDATA%\CoGravity\spaces.json` and `%USERPROFILE%\.cogravity\spaces\` |
+| **[`CoGravity_<version>_x64-portable.zip`](https://github.com/keithligh/CoGravity/releases/latest)** | **Zero-install Portable folder:** extract `CoGravity-Portable\` anywhere (e.g., `D:\Tools\CoGravity-Portable\`) and run `CoGravity.exe`. Move or copy anytime. | 100% inside `CoGravity-Portable\` (`spaces.json`, `Spaces\`, `WebView2\`), zero host `%LOCALAPPDATA%` footprint |
+| **[`CoGravity_<version>_x64-setup.exe`](https://github.com/keithligh/CoGravity/releases/latest)** | **Standard Windows Installer (recommended for most users):** installs cleanly with Start Menu integration. | `%APPDATA%\CoGravity\spaces.json` and `%USERPROFILE%\.cogravity\spaces\` |
+| **[`CoGravity_<version>_x64_en-US.msi`](https://github.com/keithligh/CoGravity/releases/latest)** | **Windows MSI Package:** standard `.msi` installer for preference or managed PCs. | `%APPDATA%\CoGravity\spaces.json` and `%USERPROFILE%\.cogravity\spaces\` |
 
 > [!NOTE]
-> **First-Launch Windows SmartScreen Tip:** CoGravity is 100% free, open-source MIT software and is not signed with a paid commercial EV certificate. On first run, Windows Defender SmartScreen may show *"Windows protected your PC"*. Click **More info** -> **Run anyway** to launch CoGravity — or verify the SHA-256 checksum on the GitHub Release page or compile directly from source below.
+> **First-Launch Windows SmartScreen Tip:** CoGravity is 100% free, open-source MIT software and is not signed with a paid commercial EV certificate. On first run, Windows Defender SmartScreen may show *"Windows protected your PC"*. Click **More info** -> **Run anyway** to launch CoGravity, or verify the SHA-256 checksum on the GitHub Release page or compile directly from source below.
 
 ---
 
@@ -115,21 +115,21 @@ Grab the latest Windows x64 build from [**GitHub Releases**](https://github.com/
 4. **Close CoGravity and Work Normally:** Closing CoGravity leaves all running Antigravity 2.0 windows open. From then on, double-click your color-badged **`Antigravity (<Name>)`** Desktop shortcut (or press `Win + S`) to launch directly at **`0 MB` background RAM**. Need a refresher later? Click **Quick Guide** above your Spaces (or **Show Welcome Guide** inside **Help**) anytime.
 
 > [!TIP]
-> **Signed into the same Google account twice by mistake?** CoGravity detects duplicate accounts across your Primary install and Spaces automatically and shows a warning banner with 1-click **Switch Account** — clearing only that Space's sign-in tokens while keeping your projects, chats, tint, and shortcut intact.
+> **Signed into the same Google account twice by mistake?** CoGravity detects duplicate accounts across your Primary install and Spaces automatically and shows a warning banner with 1-click **Switch Account**, clearing only that Space's sign-in tokens while keeping your projects, chats, tint, and shortcut intact.
 
 ---
 
 ## Peace of Mind, Clean Architecture & Free Forever
 
-CoGravity is designed from day one to be **boring, clean, transparent, and trustworthy** — like Chrome Browser Profiles for Google Antigravity 2.0, never a hacky proxy or credential harvester.
+CoGravity is designed from day one to be **boring, clean, transparent, and trustworthy**, like Chrome Browser Profiles for Google Antigravity 2.0, never a hacky proxy or credential harvester.
 
 | Principle | CoGravity (Clean Profile Launcher) | Typical Proxy / Multiplexer Workarounds |
 | :--- | :--- | :--- |
 | **Antigravity Binary** | Launches Google's **unmodified official `Antigravity.exe`** with per-Space `--user-data-dir` and isolated `USERPROFILE` / `HOME` environment separation (see [Risk Disclosure](#3-technical--account-risk-disclosure-assumption-of-risk) & [Under the Hood](#everything-handled-under-the-hood)) | Often injects DLLs, patches binaries, or wraps unofficial clients |
-| **Google Sign-In & Auth** | **Official Google browser OAuth only** inside each Space's own window — CoGravity never handles passwords or runs an OAuth client | Intercepts, scrapes, or pools OAuth tokens across accounts |
+| **Google Sign-In & Auth** | **Official Google browser OAuth only** inside each Space's own window; CoGravity never handles passwords or runs an OAuth client | Intercepts, scrapes, or pools OAuth tokens across accounts |
 | **API Traffic & Quotas** | **Zero proxy, zero MITM, zero quota spoofing.** Each Space uses its own separate authorized Google account and plan | Routes API calls through local proxies to rotate/spoof limits |
 | **Network & Telemetry** | **Zero backend/API calls, `0` analytics, `0` tracking SDKs.** Runs 100% offline using native Windows fonts (`0` Google Fonts or external CDN requests in both the interactive GUI and headless `--launch` shortcuts) | Frequently phones home or sends telemetry |
-| **License & Cost** | **100% Free & Open Source ([MIT License with Creator Attribution](LICENSE))** — free for personal and commercial use, zero paywalls, zero license keys; source code use must retain attribution to **Keith Li** ([LinkedIn](https://www.linkedin.com/in/keithlihk/) · [keithli.com](https://keithli.com)) | Subscriptions, closed-source binaries, or paywalled features |
+| **License & Cost** | **100% Free & Open Source ([MIT License with Creator Attribution](LICENSE)):** free for personal and commercial use, zero paywalls, zero license keys; source code use must retain attribution to **Keith Li** ([LinkedIn](https://www.linkedin.com/in/keithlihk/) · [keithli.com](https://keithli.com)) | Subscriptions, closed-source binaries, or paywalled features |
 
 Read the full privacy and credential-isolation breakdown in [**SECURITY.md**](SECURITY.md), and review the mandatory [**Fair Use Policy, Risks & Legal Disclaimer**](#fair-use-policy-risks--legal-disclaimer) below before using CoGravity.
 
@@ -139,7 +139,7 @@ Read the full privacy and credential-isolation breakdown in [**SECURITY.md**](SE
 
 ### 1. Intended Fair Use (Authorized Accounts Only)
 
-CoGravity is provided strictly as a local Windows profile and shortcut manager for **legitimate, authorized multi-account workflows by a single individual user** — such as running separate paid Google AI / Antigravity subscriptions that you personally own on independent projects in parallel, or keeping a personal Google account separated from an authorized work or client Google Workspace account on the same Windows PC.
+CoGravity is provided strictly as a local Windows profile and shortcut manager for **legitimate, authorized multi-account workflows by a single individual user**, such as running separate paid Google AI / Antigravity subscriptions that you personally own on independent projects in parallel, or keeping a personal Google account separated from an authorized work or client Google Workspace account on the same Windows PC.
 
 You must hold valid, lawful authorization for every Google account you sign into and must comply in full with the [Google Terms of Service](https://policies.google.com/terms), the [Google Antigravity Additional Terms of Service](https://antigravity.google/terms) (including Section 6), any applicable third-party model provider terms, and any applicable employer or Google Workspace administrator policies.
 
@@ -163,8 +163,8 @@ You must hold valid, lawful authorization for every Google account you sign into
 ### 4. Disclaimer of Warranties, Limitation of Liability & Sole User Responsibility
 
 - **Provided "AS IS" Without Warranty:** Pursuant to the [MIT License](LICENSE), CoGravity is provided strictly **"AS IS" and "AS AVAILABLE", without warranty of any kind**, express or implied, including without limitation any warranties of merchantability, fitness for a particular purpose, non-infringement, accuracy, or ongoing compatibility with Google Antigravity.
-- **Zero Responsibility for How Others Use This Software:** **The authors, maintainers, and contributors of CoGravity are not responsible or liable for how any user or third party chooses to use or misuse this software.** To the maximum extent permitted by applicable law, in no event shall the authors, maintainers, or contributors be liable for any claim, loss, or direct, indirect, incidental, special, exemplary, or consequential damages under any legal theory (whether in contract, tort, negligence, strict liability, or otherwise) — including, without limitation, **Antigravity access restrictions, account flags, suspensions, bans, quota or subscription forfeiture, credential exposure, data loss, or business interruption** — arising from, out of, or in connection with CoGravity or the use or inability to use the software.
-- **Sole User Responsibility & Hold Harmless:** By downloading, compiling, installing, or running CoGravity, you acknowledge that you use this software **entirely at your own risk**, that you alone are responsible for your accounts, conduct, and compliance with all third-party terms and applicable laws, and — to the maximum extent permitted by applicable law — that you agree to indemnify and hold harmless the authors, maintainers, and contributors from any claims, liabilities, or damages arising out of your misuse of the software or violation of third-party terms or laws.
+- **Zero Responsibility for How Others Use This Software:** **The authors, maintainers, and contributors of CoGravity are not responsible or liable for how any user or third party chooses to use or misuse this software.** To the maximum extent permitted by applicable law, in no event shall the authors, maintainers, or contributors be liable for any claim, loss, or direct, indirect, incidental, special, exemplary, or consequential damages under any legal theory (whether in contract, tort, negligence, strict liability, or otherwise), including without limitation **Antigravity access restrictions, account flags, suspensions, bans, quota or subscription forfeiture, credential exposure, data loss, or business interruption**, arising from, out of, or in connection with CoGravity or the use or inability to use the software.
+- **Sole User Responsibility & Hold Harmless:** By downloading, compiling, installing, or running CoGravity, you acknowledge that you use this software **entirely at your own risk**, that you alone are responsible for your accounts, conduct, and compliance with all third-party terms and applicable laws, and (to the maximum extent permitted by applicable law) that you agree to indemnify and hold harmless the authors, maintainers, and contributors from any claims, liabilities, or damages arising out of your misuse of the software or violation of third-party terms or laws.
 - **No Support for Abuse & Right to Discontinue:** Maintainers will not provide technical support for abusive or Terms-violating usage and reserve the right to modify, suspend, or discontinue CoGravity or remove releases at any time without notice.
 - **License Scope Boundary:** The [MIT License](LICENSE) governs copyright permissions for CoGravity's own source code only and grants no rights, licenses, endorsements, or exemptions under Google's or any third party's Terms of Service.
 
@@ -180,10 +180,10 @@ Every subtle Windows and Antigravity 2.0 edge case is solved cleanly in pure Rus
 
 ```mermaid
 flowchart LR
-    Primary["Primary Antigravity 2.0 (Account 1 · Project A — Untouched)"]
+    Primary["Primary Antigravity 2.0 (Account 1 · Project A, Untouched)"]
     Shared["Host Skills, Plugins & Sidecars (Optional Deletion-Safe NTFS Junctions)"]
-    Space2["CoGravity Space 2 (Account 2 · Project B — Isolated Profile & Keyring)"]
-    Space3["CoGravity Space 3 (Account 3 · Project C — Isolated Profile & Keyring)"]
+    Space2["CoGravity Space 2 (Account 2 · Project B, Isolated Profile & Keyring)"]
+    Space3["CoGravity Space 3 (Account 3 · Project C, Isolated Profile & Keyring)"]
     Shortcut2["Color-Badged Desktop Shortcut (0 MB Idle RAM)"]
     Shortcut3["Color-Badged Desktop Shortcut (0 MB Idle RAM)"]
 
@@ -198,16 +198,16 @@ flowchart LR
 
 | Windows / Antigravity 2.0 Detail | How CoGravity Handles It Automatically |
 | :--- | :--- |
-| **Windows Credential Manager Collisions (`gemini:antigravity`)** | Isolates `USERPROFILE` / `HOME` with `SSH_CONNECTION` and refreshes `-keyring-unavailable` cache markers (`jetski-standalone-keyring-unavailable`, `antigravity-keyring-unavailable`, `jetski-cli-keyring-unavailable`) on launch so `compositeTokenStorage` stores OAuth tokens privately inside each Space — without setting `WSL_INTEROP=1`, so native Windows tools never misdetect WSL. |
+| **Windows Credential Manager Collisions (`gemini:antigravity`)** | Isolates `USERPROFILE` / `HOME` with `SSH_CONNECTION` and refreshes `-keyring-unavailable` cache markers (`jetski-standalone-keyring-unavailable`, `antigravity-keyring-unavailable`, `jetski-cli-keyring-unavailable`) on launch so `compositeTokenStorage` stores OAuth tokens privately inside each Space without setting `WSL_INTEROP=1`, keeping native Windows tools unaffected. |
 | **Agent Terminal Tooling (`npm`, `git`, `cargo`, Browsers)** | Keeps real Windows `APPDATA`, `LOCALAPPDATA`, and `PATH` intact so every CLI tool, SDK cache, and browser inside your Antigravity 2.0 agent terminals works identically to your Primary install. |
 | **OneDrive-Redirected Desktop & Documents** | Resolves real Windows Known Folders (`FOLDERID_Desktop`, `Documents`, `Downloads`) via `SHGetKnownFolderPath` (`directories::UserDirs`), ensuring Desktop shortcuts and folder links work reliably even with OneDrive Backup enabled. |
 | **Windows Explorer `IconCache.db` Stale Icons** | Composites an anti-aliased Space color badge directly onto the 32-bpp BGRA DIB frames unpacked in `resources\app.asar.unpacked\icon.ico` in pure Rust (zero external image crates) and writes `<space>\space-<theme>.ico` so Windows Explorer updates shortcut badges immediately when you change tints. |
 | **Safe Skills, Plugins, Sidecars & Preset Sync** | Links `.gemini/antigravity/skills`, `.gemini/config/{plugins,sidecars,node_modules}`, `.gemini/skills`, and `.agents/skills` via deletion-safe NTFS junctions and seeds an allowlisted, sanitized `.gemini/config/config.json` (`permissionPreset`, `enableTerminalSandbox`, `autoExecutionPolicy`, orchestrator models) while explicitly stripping `remoteControlEnabled`, `remoteControlHostname`, `globalPermissionGrants`, and `useAiCredits`. |
 | **Deletion-Safe NTFS Junction Unlinking** | Deleting a Space explicitly unlinks every managed NTFS junction (`Desktop`, `Documents`, `Downloads`, and shared skill/plugin folders) *before* removing the Space directory, so host files can never be deleted. |
 | **Clean Exit & Silent Update Auto-Healing** | Defaults secondary Spaces to `runInBackground: "false"` so closing a Space window cleanly exits its `language_server.exe`, suppresses conflicting secondary auto-update restarts, and fingerprints `Antigravity.exe` on every launch to clear stale crash locks and temporary caches whenever Google updates Antigravity 2.0. |
-| **Accurate Account & Token Expiry Detection** | Inspects `app_storage.json`, `google_accounts.json`, and Go `StoredToken` JSON (`id_token_email` + `refresh_token`-aware expiry) strictly read-only — avoiding false "Sign in again" warnings when an auto-refreshing `refresh_token` is present. |
+| **Accurate Account & Token Expiry Detection** | Inspects `app_storage.json`, `google_accounts.json`, and Go `StoredToken` JSON (`id_token_email` + `refresh_token`-aware expiry) strictly read-only, avoiding false "Sign in again" warnings when an auto-refreshing `refresh_token` is present. |
 | **Crash-Safe Atomic Config Writes** | Writes `spaces.json`, `config.json`, and `app_storage.json` via sibling `.tmp` + `sync_data()` + atomic replace so sudden power loss or crashes never corrupt settings. |
-| **True Zero-Footprint Relocate-Safe Portable Mode** | When `portable.flag` sits beside `CoGravity.exe`, automatically re-anchors `Spaces\` across folder moves/renames and binds Tauri v2's per-window `WebviewWindowBuilder::data_directory(<portable>\WebView2)` — keeping `%LOCALAPPDATA%\dev.cogravity.app` completely untouched and avoiding process-wide `WEBVIEW2_USER_DATA_FOLDER` leakage into launched `Antigravity.exe` child processes. |
+| **True Zero-Footprint Relocate-Safe Portable Mode** | When `portable.flag` sits beside `CoGravity.exe`, automatically re-anchors `Spaces\` across folder moves/renames and binds Tauri v2's per-window `WebviewWindowBuilder::data_directory(<portable>\WebView2)`, keeping `%LOCALAPPDATA%\dev.cogravity.app` completely untouched and avoiding process-wide `WEBVIEW2_USER_DATA_FOLDER` leakage into launched `Antigravity.exe` child processes. |
 
 ### Exact Disk Layout of a Space
 
@@ -228,14 +228,16 @@ Every Space lives transparently in `%USERPROFILE%\.cogravity\spaces\<space-id>\`
   Never. Your Primary Antigravity 2.0 installation is strictly read-only to CoGravity (used only to show your primary email for duplicate-quota reference and optionally link shared skills/plugins).
 - **Can I run 2, 3, or 4 Antigravity 2.0 windows at the exact same time?**  
   Yes. Every Space runs as an independent, detached `Antigravity.exe` process tree with its own `--user-data-dir`, its own isolated `.gemini` token store, and its own subtle window tint.
+- **Are Git and GitHub CLI (`gh`) shared across Spaces, and why does `gh auth status` say `The token in keyring is invalid` inside Antigravity 2.0 on Windows?**  
+  Yes, `git` and `gh` remain shared across all Spaces (`GIT_CONFIG_GLOBAL`, `%APPDATA%\GitHub CLI`, and Windows Credential Manager stay intact while only Google Antigravity OAuth is isolated), so `git push` and `git pull` work out of the box. Inside Antigravity 2.0's Windows agent shell, `gh.exe` (Go on Windows) ignores `SSL_CERT_FILE` on Antigravity's local proxy and misreports that TLS `x509` error as `"The token in keyring is invalid"` even when your keyring token is valid. Copy the optional [**`extras/windows-github-bridge`**](extras/windows-github-bridge) plugin into `%USERPROFILE%\.gemini\config\plugins\windows-github-bridge\` once (shared automatically across all Spaces via CoGravity's `plugins` junction) so agents use `git` directly and call `https://api.github.com` via in-memory `gh auth token` + PowerShell `Invoke-RestMethod` without false re-login prompts.
 - **What happens when Google updates Antigravity 2.0?**  
   CoGravity detects the new `Antigravity.exe` binary/version fingerprint on your next launch and automatically heals stale crash locks and temporary caches before opening your Space.
 - **Can I move or copy my `CoGravity-Portable` folder to another drive later?**  
-  Yes. Keep `portable.flag` beside `CoGravity.exe` — CoGravity automatically re-anchors `Spaces\` to `<portable-folder>\Spaces` and keeps `WebView2\` inside the portable folder.
+  Yes. Keep `portable.flag` beside `CoGravity.exe`, and CoGravity automatically re-anchors `Spaces\` to `<portable-folder>\Spaces` while keeping `WebView2\` inside the portable folder.
 - **What happens to my shared Skills, Plugins, or `Documents` when I delete a Space?**  
   They stay 100% untouched. CoGravity unlinks all NTFS junctions first before deleting the Space folder.
 - **Does CoGravity guarantee my Google account cannot be flagged or restricted?**  
-  No. Architecturally, CoGravity launches Google's unmodified official `Antigravity.exe` with official Google browser OAuth and zero proxies, token harvesting, or quota pooling — it does not modify Google software or intercept traffic. However, Google LLC has sole discretion to interpret and enforce its Terms of Service, CoGravity makes no legal representation regarding compliance, abuse (such as free-tier quota farming or multi-user account sharing) is strictly forbidden, and you use CoGravity entirely at your own risk; see [**Fair Use Policy, Risks & Legal Disclaimer**](#fair-use-policy-risks--legal-disclaimer).
+  No. Architecturally, CoGravity launches Google's unmodified official `Antigravity.exe` with official Google browser OAuth and zero proxies, token harvesting, or quota pooling; it does not modify Google software or intercept traffic. However, Google LLC has sole discretion to interpret and enforce its Terms of Service, CoGravity makes no legal representation regarding compliance, abuse (such as free-tier quota farming or multi-user account sharing) is strictly forbidden, and you use CoGravity entirely at your own risk; see [**Fair Use Policy, Risks & Legal Disclaimer**](#fair-use-policy-risks--legal-disclaimer).
 
 ---
 
@@ -265,22 +267,23 @@ Built artifacts appear in:
 
 ## Support CoGravity
 
-CoGravity is 100% free and open source. If it helps you stay in flow across your parallel Antigravity 2.0 workspaces, please [**★ Star this repository on GitHub**](https://github.com/keithligh/CoGravity) and share it with fellow Vibe Coders — your star helps others discover a clean, transparent account-isolation launcher.
+CoGravity is 100% free and open source. If it helps you stay in flow across your parallel Antigravity 2.0 workspaces, please [**★ Star this repository on GitHub**](https://github.com/keithligh/CoGravity) and share it with fellow Vibe Coders. Your star helps others discover a clean, transparent account-isolation launcher.
 
 ---
 
 ## Project Documents
 
-- [**繁體中文說明 (README.zh-TW.md)**](README.zh-TW.md) · [**简体中文说明 (README.zh-CN.md)**](README.zh-CN.md) — Traditional Chinese and Simplified Chinese translations of this README (English `README.md` is primary)
-- [**TERMS_AND_DISCLAIMER.txt**](TERMS_AND_DISCLAIMER.txt) — Canonical plain-text Terms of Use, Fair Use Policy, Risk Disclosure, Legal Disclaimer & MIT License (bundled in installers and Portable ZIP)
-- [**SECURITY.md**](SECURITY.md) — Privacy model, credential isolation guarantees, and vulnerability reporting
-- [**CONTRIBUTING.md**](CONTRIBUTING.md) — Product philosophy, workspace architecture, and contributor checklist
-- [**CHANGELOG.md**](CHANGELOG.md) — Full version history and release highlights
-- [**docs/SYSTEM_KNOWLEDGE.md**](docs/SYSTEM_KNOWLEDGE.md) — Empirical Windows & Antigravity 2.0 platform truths encoded in the codebase
-- [**LICENSE**](LICENSE) — MIT License with Original Creator Attribution to **Keith Li** ([LinkedIn](https://www.linkedin.com/in/keithlihk/) · [keithli.com](https://keithli.com); source code use must retain creator attribution)
+- [**繁體中文說明 (README.zh-TW.md)**](README.zh-TW.md) · [**简体中文说明 (README.zh-CN.md)**](README.zh-CN.md): Traditional Chinese and Simplified Chinese translations of this README (English `README.md` is primary)
+- [**Windows GitHub CLI Bridge Plugin (extras/windows-github-bridge)**](extras/windows-github-bridge): Optional Antigravity 2.0 plugin preventing false `"The token in keyring is invalid"` stops on Windows across Primary and all CoGravity Spaces
+- [**TERMS_AND_DISCLAIMER.txt**](TERMS_AND_DISCLAIMER.txt): Canonical plain-text Terms of Use, Fair Use Policy, Risk Disclosure, Legal Disclaimer & MIT License (bundled in installers and Portable ZIP)
+- [**SECURITY.md**](SECURITY.md): Privacy model, credential isolation guarantees, and vulnerability reporting
+- [**CONTRIBUTING.md**](CONTRIBUTING.md): Product philosophy, workspace architecture, and contributor checklist
+- [**CHANGELOG.md**](CHANGELOG.md): Full version history and release highlights
+- [**docs/SYSTEM_KNOWLEDGE.md**](docs/SYSTEM_KNOWLEDGE.md): Empirical Windows & Antigravity 2.0 platform truths encoded in the codebase
+- [**LICENSE**](LICENSE): MIT License with Original Creator Attribution to **Keith Li** ([LinkedIn](https://www.linkedin.com/in/keithlihk/) · [keithli.com](https://keithli.com); source code use must retain creator attribution)
 
 ---
 
 <p align="center">
-  <em>Created by <a href="https://www.linkedin.com/in/keithlihk/">Keith Li</a> (<a href="https://keithli.com">keithli.com</a>). CoGravity is an independent open-source utility provided "AS IS" without warranty under the <a href="LICENSE">MIT License with Original Creator Attribution</a> (which governs CoGravity's code only and grants no rights under third-party terms). Strictly not affiliated with or endorsed by Google LLC — users assume all risk and are solely responsible for complying with Google's Terms of Service.</em>
+  <em>Created by <a href="https://www.linkedin.com/in/keithlihk/">Keith Li</a> (<a href="https://keithli.com">keithli.com</a>). CoGravity is an independent open-source utility provided "AS IS" without warranty under the <a href="LICENSE">MIT License with Original Creator Attribution</a> (which governs CoGravity's code only and grants no rights under third-party terms). Strictly not affiliated with or endorsed by Google LLC; users assume all risk and are solely responsible for complying with Google's Terms of Service.</em>
 </p>
