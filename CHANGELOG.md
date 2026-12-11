@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.1.7: Shared Marketplace Plugin & Skill Provenance Sync, Windows Proxy Guidance & 2K Visuals
+
+- **Shared Marketplace Plugin & Skill Provenance Sync (`isolation.rs`):** Added `.gemini/config/skills` to managed deletion-safe NTFS junctions and upgraded `reconcile_sanitized_gemini_config` to pool and backfill allowlisted Antigravity 2.0 Marketplace `installedFrom` and `installProvenance` catalog receipts across Primary and sibling shared Spaces verified to target the same host directory (ranking plugins by `plugin.json` manifest version then RFC3339 nanosecond `installedAt`, and standalone skills by `installedAt`). Replaces provenance fields as a unit without clobbering per-Space `enabled` toggles or `mcp` variables (stripping donor `mcp` variables), prunes uninstalled `installedFrom` receipts only on confirmed disk absence while preserving built-in toggles (such as `swarm`) and local unshared directories, guards launch reconciliation behind `!is_currently_running`, and keeps Primary Antigravity 2.0 strictly read-only.
+- **Windows Antigravity 2.0 Plugin Proxy Guidance & `extras/windows-github-bridge`:** Documented the Windows Antigravity 2.0 (`v2.38.0+`) `127.0.0.1` Layer-7 proxy trigger (Terminal Sandbox or enabled `"clis"`-less `auth.json` plugins such as `scientific-literature`) affecting Go `gh.exe` (`x509`) and WebSocket CLIs (`coderabbit.exe` `403`), and added the optional `extras/windows-github-bridge` plugin.
+- **2K Tour Visuals & High-Contrast GitHub Star CTAs:** Upgraded README tour screenshots to crisp 2K zero-scrollbar captures and added live high-contrast GitHub Star CTA badges across `README.md`, `README.zh-TW.md`, and `README.zh-CN.md`.
+
 ## v0.1.6 — Offline WebView2 CSP, Least-Privilege CI & State-Consistency Hardening
 
 - **Security Hardening (Offline WebView2 CSP, Pinned PowerShell & Least-Privilege CI):** Replaced `"csp": null` in `tauri.conf.json` with a strict offline WebView2 Content Security Policy (`default-src 'self'`, `script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`); pinned Windows `.lnk` shortcut creation to `%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe` alongside `explorer.exe` and `rundll32.exe`; and separated GitHub Actions `build-windows` (`permissions: contents: read`) from a tag-gated `publish-release` job (`permissions: contents: write`).

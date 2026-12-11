@@ -11,7 +11,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/keithligh/CoGravity/releases/tag/v0.1.6"><img src="https://img.shields.io/badge/Release-v0.1.6-10b981?style=flat-square" alt="Release v0.1.6" /></a>
+    <a href="https://github.com/keithligh/CoGravity/releases/tag/v0.1.7"><img src="https://img.shields.io/badge/Release-v0.1.7-10b981?style=flat-square" alt="Release v0.1.7" /></a>
     <a href="https://github.com/keithligh/CoGravity/releases/latest"><img src="https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011%20x64-6366f1?style=flat-square" alt="Platform Windows 10/11 x64" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT%20%C2%B7%20100%25%20Free-3b82f6?style=flat-square" alt="License MIT 100% Free" /></a>
     <img src="https://img.shields.io/badge/Idle%20Overhead-0%20MB%20RAM-0ea5e9?style=flat-square" alt="0 MB Idle RAM" />

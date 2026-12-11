@@ -26,7 +26,7 @@ body:
     id: versions
     attributes:
       label: CoGravity, Windows & Antigravity 2.0 Versions
-      placeholder: "e.g., CoGravity v0.1.6 · Windows 11 24H2 · Antigravity 2.0 (v2.39.0)"
+      placeholder: "e.g., CoGravity v0.1.7 · Windows 11 24H2 · Antigravity 2.0 (v2.39.0)"
     validations:
       required: true
 
