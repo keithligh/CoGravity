@@ -4,14 +4,19 @@ Optional local Antigravity 2.0 plugin bundled with [CoGravity](../../README.md) 
 
 ## Why This Happens on Windows
 
-CoGravity preserves your host `APPDATA`, `.gitconfig` (`GIT_CONFIG_GLOBAL`), and Windows Credential Manager entries (`git:https://github.com` and `gh:github.com:<user>`), so your `git` and `gh` sign-ins are shared across Spaces.
+CoGravity preserves your host `APPDATA`, `LOCALAPPDATA`, `.gitconfig` (`GIT_CONFIG_GLOBAL`), and Windows Credential Manager entries (`git:https://github.com` and `gh:github.com:<user>`), so your `git` and `gh` sign-ins are shared across Spaces.
 
-However, inside Antigravity 2.0's Windows agent command runner, HTTPS requests pass through a local proxy whose CA certificate is passed via `SSL_CERT_FILE`, `GIT_SSL_CAINFO`, and `CURL_CA_BUNDLE`:
+However, inside Antigravity 2.0 (`v2.38.0+`) on Windows, the agent command runner injects a local Layer-7 proxy (`127.0.0.1:<port>`, signed by `CN=antigravity CA`, passed via `SSL_CERT_FILE`, `GIT_SSL_CAINFO`, and `CURL_CA_BUNDLE`) in two situations: when **Terminal Sandbox** is enabled, or even in **Turbo** mode whenever an enabled plugin has an `auth.json` manifest omitting `"clis"` (such as **Scientific Literature** / `scientific-literature`, even with zero API keys connected):
 
 - `git` honors `GIT_SSL_CAINFO` and authenticates via Git Credential Manager (`git push`, `git pull`, `git fetch`, and `git ls-remote` work natively).
 - `gh.exe` (Go on Windows) ignores `SSL_CERT_FILE` and fails TLS with `x509: certificate signed by unknown authority`, which `gh auth status` misleadingly prints as `"The token in keyring is invalid."`
 - Windows Schannel `curl.exe` (`System32` and `Git\mingw64\bin`) fails with `exit 60 (SEC_E_UNTRUSTED_ROOT)`.
+- WebSocket-based CLIs (such as `coderabbit.exe v0.9.1+` `review` and `google-colab-cli`) fail with `HTTP/1.1 403 Forbidden: WebSocket upgrades are not allowed`.
 - `gh auth token` reads your valid Windows Credential Manager token locally with zero network call, and Windows PowerShell `Invoke-RestMethod` / `Invoke-WebRequest -UseBasicParsing` authenticates cleanly against `https://api.github.com`.
+
+## Tip: Native Direct Mode in Turbo (No Proxy)
+
+If you run Antigravity 2.0 in **Turbo** mode (`Terminal Sandbox` off) and do not need **Scientific Literature** or any other plugin whose `auth.json` lacks `"clis"`, disabling **Scientific Literature** and every other enabled plugin whose `auth.json` omits `"clis"` under **Skills & Customizations -> Installed -> Plugins** removes `HTTPS_PROXY` live with zero restart (Google Workspace plugins such as `gmail`, `gdrive`, `gdocs`, and `gslides` declare `"clis"` and can stay enabled). Once `HTTPS_PROXY` is unset, `gh.exe`, `curl.exe`, and WebSocket CLIs like `coderabbit.exe` all connect directly. Keeping `windows-github-bridge` installed still protects you automatically whenever Terminal Sandbox or any `"clis"`-less plugin must stay enabled.
 
 ## 1-Step Installation
 
