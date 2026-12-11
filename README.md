@@ -30,7 +30,9 @@
   </p>
 
   <p>
-    <em>If CoGravity saves you time in your daily Antigravity 2.0 workflow, please consider clicking <strong>★ Star</strong> at the top right of <a href="https://github.com/keithligh/CoGravity">this repository</a> to support the project and help fellow Vibe Coders find it.</em>
+    <a href="https://github.com/keithligh/CoGravity"><img src="https://img.shields.io/github/stars/keithligh/CoGravity?style=for-the-badge&logo=github&logoColor=fbbf24&label=%E2%98%85%20Star%20CoGravity%20on%20GitHub&color=d97706&labelColor=18181b" alt="Star CoGravity on GitHub" /></a>
+    <br />
+    <strong>100% Free &amp; Open Source.</strong> If CoGravity saves you time across your parallel Antigravity 2.0 workspaces, click <a href="https://github.com/keithligh/CoGravity"><strong>★ Star</strong></a> at the top right so fellow Vibe Coders can find it.
   </p>
 
   <br />
@@ -100,6 +102,8 @@ Grab the latest Windows x64 build from [**GitHub Releases**](https://github.com/
 | **[`CoGravity_<version>_x64-portable.zip`](https://github.com/keithligh/CoGravity/releases/latest)** | **Zero-install Portable folder:** extract `CoGravity-Portable\` anywhere (e.g., `D:\Tools\CoGravity-Portable\`) and run `CoGravity.exe`. Move or copy anytime. | 100% inside `CoGravity-Portable\` (`spaces.json`, `Spaces\`, `WebView2\`), zero host `%LOCALAPPDATA%` footprint |
 | **[`CoGravity_<version>_x64-setup.exe`](https://github.com/keithligh/CoGravity/releases/latest)** | **Standard Windows Installer (recommended for most users):** installs cleanly with Start Menu integration. | `%APPDATA%\CoGravity\spaces.json` and `%USERPROFILE%\.cogravity\spaces\` |
 | **[`CoGravity_<version>_x64_en-US.msi`](https://github.com/keithligh/CoGravity/releases/latest)** | **Windows MSI Package:** standard `.msi` installer for preference or managed PCs. | `%APPDATA%\CoGravity\spaces.json` and `%USERPROFILE%\.cogravity\spaces\` |
+
+Downloading CoGravity? Please click [**★ Star** at the top of this page](https://github.com/keithligh/CoGravity) while your installer downloads so more Antigravity 2.0 Vibe Coders can discover a clean, proxy-free account-isolation launcher.
 
 > [!NOTE]
 > **First-Launch Windows SmartScreen Tip:** CoGravity is 100% free, open-source MIT software and is not signed with a paid commercial EV certificate. On first run, Windows Defender SmartScreen may show *"Windows protected your PC"*. Click **More info** -> **Run anyway** to launch CoGravity, or verify the SHA-256 checksum on the GitHub Release page or compile directly from source below.
@@ -267,7 +271,15 @@ Built artifacts appear in:
 
 ## Support CoGravity
 
-CoGravity is 100% free and open source. If it helps you stay in flow across your parallel Antigravity 2.0 workspaces, please [**★ Star this repository on GitHub**](https://github.com/keithligh/CoGravity) and share it with fellow Vibe Coders. Your star helps others discover a clean, transparent account-isolation launcher.
+<div align="center">
+  <p>
+    <a href="https://github.com/keithligh/CoGravity"><img src="https://img.shields.io/github/stars/keithligh/CoGravity?style=for-the-badge&logo=github&logoColor=fbbf24&label=%E2%98%85%20Star%20CoGravity%20on%20GitHub&color=d97706&labelColor=18181b" alt="Star CoGravity on GitHub" /></a>
+  </p>
+  <p>
+    <strong>CoGravity is 100% free and open source, with zero paywalls and zero telemetry.</strong><br />
+    If it helps you stay in flow across your parallel Antigravity 2.0 workspaces, click <a href="https://github.com/keithligh/CoGravity"><strong>★ Star</strong></a> on GitHub and share it with fellow Vibe Coders.
+  </p>
+</div>
 
 ---
 

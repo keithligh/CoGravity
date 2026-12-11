@@ -30,7 +30,9 @@
   </p>
 
   <p>
-    <em>如果 CoGravity 在您的日常 Antigravity 2.0 開發流程中省下大量時間，歡迎點擊 <a href="https://github.com/keithligh/CoGravity">本專案</a> 右上角的 <strong>★ Star</strong>，支持這個開源專案並讓更多 Vibe Coders 看見它。</em>
+    <a href="https://github.com/keithligh/CoGravity"><img src="https://img.shields.io/github/stars/keithligh/CoGravity?style=for-the-badge&logo=github&logoColor=fbbf24&label=%E2%98%85%20%E5%9C%A8%20GitHub%20%E7%82%BA%20CoGravity%20%E6%8C%89%20Star&color=d97706&labelColor=18181b" alt="在 GitHub 為 CoGravity 按 Star" /></a>
+    <br />
+    <strong>100% 免費開源。</strong> 如果 CoGravity 在您的多個平行 Antigravity 2.0 工作區中為您省下大量時間，歡迎點擊右上角 <a href="https://github.com/keithligh/CoGravity"><strong>★ Star</strong></a>，讓更多 Vibe Coders 發現它。
   </p>
 
   <br />
@@ -103,6 +105,8 @@
 | **[`CoGravity_<version>_x64-portable.zip`](https://github.com/keithligh/CoGravity/releases/latest)** | **免安裝可攜資料夾：** 將 `CoGravity-Portable\` 解壓至任意位置（例如 `D:\Tools\CoGravity-Portable\`）直接執行 `CoGravity.exe`，隨時可搬移或備份。 | 100% 位於 `CoGravity-Portable\` 內（`spaces.json`、`Spaces\`、`WebView2\`），完全不寫入系統 `%LOCALAPPDATA%` |
 | **[`CoGravity_<version>_x64-setup.exe`](https://github.com/keithligh/CoGravity/releases/latest)** | **標準 Windows 安裝程式（多數使用者推薦）：** 完整整合開始功能表與乾淨移除支援。 | `%APPDATA%\CoGravity\spaces.json` 與 `%USERPROFILE%\.cogravity\spaces\` |
 | **[`CoGravity_<version>_x64_en-US.msi`](https://github.com/keithligh/CoGravity/releases/latest)** | **Windows MSI 安裝套件：** 適合習慣標準 `.msi` 套件或企業環境部署。 | `%APPDATA%\CoGravity\spaces.json` 與 `%USERPROFILE%\.cogravity\spaces\` |
+
+正在下載 CoGravity 嗎？歡迎趁安裝程式下載時點擊[本頁右上角的 **★ Star**](https://github.com/keithligh/CoGravity)，讓更多 Antigravity 2.0 Vibe Coders 發現這款乾淨透明、零代理的帳號隔離啟動器。
 
 > [!NOTE]
 > **首次執行 Windows SmartScreen 提示：** CoGravity 是 100% 免費的 MIT 開源軟體，未購買付費商業 EV 程式碼簽章憑證。首次執行時，Windows Defender SmartScreen 可能會顯示 *「Windows 已保護您的電腦」*。點擊 **其他資訊** -> **仍要執行** 即可啟動；您也可以在 GitHub Release 頁面核對 SHA-256 雜湊值，或依照下方步驟直接從原始碼本機編譯。
@@ -278,7 +282,15 @@ npx tauri build
 
 ## 支持 CoGravity
 
-CoGravity 100% 免費且完全開源。如果它能讓您在多個並行的 Antigravity 2.0 工作區之間順暢保持心流，歡迎 [**★ 前往 GitHub 為本專案點一顆 Star**](https://github.com/keithligh/CoGravity) 並分享給身邊的 Vibe Coders，您的 Star 能幫助更多人找到乾淨透明的帳號隔離啟動器。
+<div align="center">
+  <p>
+    <a href="https://github.com/keithligh/CoGravity"><img src="https://img.shields.io/github/stars/keithligh/CoGravity?style=for-the-badge&logo=github&logoColor=fbbf24&label=%E2%98%85%20%E5%9C%A8%20GitHub%20%E7%82%BA%20CoGravity%20%E6%8C%89%20Star&color=d97706&labelColor=18181b" alt="在 GitHub 為 CoGravity 按 Star" /></a>
+  </p>
+  <p>
+    <strong>CoGravity 100% 免費且完全開源，零付費牆、零遙測追蹤。</strong><br />
+    如果它能讓您在多個並行的 Antigravity 2.0 工作區之間順暢保持心流，歡迎在 GitHub 點擊 <a href="https://github.com/keithligh/CoGravity"><strong>★ Star</strong></a> 並分享給身邊的 Vibe Coders。
+  </p>
+</div>
 
 ---
 
