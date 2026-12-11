@@ -6,6 +6,7 @@
 //! via deletion-safe NTFS junctions, seeds sanitized non-identity `config.json` presets,
 //! and supports 1-click account reset without touching user projects or chats.
 
+use std::collections::BTreeSet;
 use std::fs;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -67,6 +68,16 @@ const SAFE_USER_SETTINGS_KEYS: &[&str] = &[
     "orchestratorExecutorModel",
     "permissionGrantsV2Migrated",
     "sandboxEnabledAtV2Migration",
+];
+
+/// Strictly non-credential Marketplace provenance keys safe to pool and backfill across shared Spaces.
+/// Per-Space `mcp` (`PluginMcpUserConfig.variables`) and local `enabled` overrides are excluded here.
+const SAFE_PROVENANCE_KEYS: &[&str] = &[
+    "installedFrom",
+    "installProvenance",
+    "installDir",
+    "bundle",
+    "disabledForReview",
 ];
 
 /// 2099-01-01T00:00:00Z in Unix epoch seconds so `time.Since(modTime) < 1h` always stays true.
@@ -462,9 +473,10 @@ fn ensure_keyring_bypass_markers(home_dir: &Path) -> Result<(), CoGravityError> 
     Ok(())
 }
 
-fn managed_skill_relative_paths() -> [PathBuf; 6] {
+fn managed_skill_relative_paths() -> [PathBuf; 7] {
     [
         PathBuf::from(".gemini").join("config").join("plugins"),
+        PathBuf::from(".gemini").join("config").join("skills"),
         PathBuf::from(".gemini").join("config").join("sidecars"),
         PathBuf::from(".gemini").join("config").join("node_modules"),
         PathBuf::from(".gemini").join("antigravity").join("skills"),
@@ -473,91 +485,565 @@ fn managed_skill_relative_paths() -> [PathBuf; 6] {
     ]
 }
 
-fn build_sanitized_gemini_config(host_map: &Map<String, Value>) -> Map<String, Value> {
-    let mut sanitized = Map::new();
-
-    if let Some(Value::Object(plugins)) = host_map.get("plugins") {
-        sanitized.insert("plugins".to_string(), Value::Object(plugins.clone()));
+fn read_json_object(path: &Path) -> Option<Map<String, Value>> {
+    let raw = fs::read_to_string(path).ok()?;
+    match serde_json::from_str::<Value>(&raw).ok()? {
+        Value::Object(map) => Some(map),
+        _ => None,
     }
-    if let Some(Value::Object(sidecars)) = host_map.get("sidecars") {
-        sanitized.insert("sidecars".to_string(), Value::Object(sidecars.clone()));
-    }
-    if let Some(Value::Object(settings)) = host_map.get("userSettings") {
-        let mut safe_settings = Map::new();
-        for &key in SAFE_USER_SETTINGS_KEYS {
-            if let Some(val) = settings.get(key) {
-                safe_settings.insert(key.to_string(), val.clone());
-            }
-        }
-        if !safe_settings.is_empty() {
-            sanitized.insert("userSettings".to_string(), Value::Object(safe_settings));
-        }
-    }
-
-    sanitized
 }
 
-/// Seeds a sanitized `.gemini/config/config.json` on first Space setup (preserving plugins,
-/// sidecars, and safe non-identity permission/model presets while stripping remote-control and
-/// billing keys) and merges newly added host plugins/sidecars on subsequent launches without
-/// clobbering Space-local preferences.
-fn reconcile_sanitized_gemini_config(src_cfg: &Path, dst_cfg: &Path) -> Result<(), CoGravityError> {
-    let Ok(raw_host) = fs::read_to_string(src_cfg) else {
-        return Ok(());
+/// Parses an RFC3339 UTC timestamp into `(whole_seconds_prefix, nanoseconds)` so fractional
+/// timestamps such as `...32.315Z` sort strictly newer than `...32Z`.
+fn parse_rfc3339_sort_key(ts: &str) -> (String, u32) {
+    let core = ts.trim().trim_end_matches(['Z', 'z']);
+    let Some((whole, frac_raw)) = core.split_once('.') else {
+        return (core.to_string(), 0);
     };
-    let Ok(Value::Object(host_map)) = serde_json::from_str::<Value>(&raw_host) else {
-        return Ok(());
-    };
+    let mut nanos = 0u32;
+    let mut digits = 0u32;
+    for b in frac_raw.bytes() {
+        if !b.is_ascii_digit() {
+            break;
+        }
+        if digits < 9 {
+            nanos = nanos * 10 + u32::from(b - b'0');
+            digits += 1;
+        }
+    }
+    while digits < 9 {
+        nanos *= 10;
+        digits += 1;
+    }
+    (whole.to_string(), nanos)
+}
 
-    let sanitized = build_sanitized_gemini_config(&host_map);
-    if sanitized.is_empty() {
-        return Ok(());
+fn read_plugin_manifest_version(plugins_dir: &Path, dir_name: &str) -> Option<String> {
+    let manifest = read_json_object(&plugins_dir.join(dir_name).join("plugin.json"))?;
+    manifest
+        .get("version")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+        .map(str::to_string)
+}
+
+fn entry_has_installed_from(entry: &Value) -> bool {
+    entry
+        .as_object()
+        .and_then(|obj| obj.get("installedFrom"))
+        .is_some_and(Value::is_object)
+}
+
+fn is_single_path_segment(name: &str) -> bool {
+    !name.is_empty()
+        && name != "."
+        && name != ".."
+        && !name.contains('/')
+        && !name.contains('\\')
+        && !name.contains(':')
+}
+
+fn resolve_entry_dir_name<'a>(key: &'a str, entries: &[Option<&'a Value>]) -> Option<&'a str> {
+    for entry in entries.iter().flatten() {
+        if let Some(dir) = entry
+            .as_object()
+            .and_then(|obj| obj.get("installDir"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|d| is_single_path_segment(d))
+        {
+            return Some(dir);
+        }
+    }
+    is_single_path_segment(key).then_some(key)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DiskEntryState {
+    PresentDir,
+    ConfirmedAbsent,
+    Unreadable,
+}
+
+fn inspect_shared_entry(root: &Path, dir_name: &str) -> DiskEntryState {
+    match fs::metadata(root.join(dir_name)) {
+        Ok(meta) if meta.is_dir() => DiskEntryState::PresentDir,
+        Ok(_) => DiskEntryState::ConfirmedAbsent,
+        Err(err) if err.kind() == ErrorKind::NotFound => DiskEntryState::ConfirmedAbsent,
+        Err(_) => DiskEntryState::Unreadable,
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SectionSyncMode<'a> {
+    /// Space folder is a verified junction to the existing host shared directory.
+    SharedDir(&'a Path),
+    /// Space folder is a managed junction pointing to the host shared path, whose target dir was removed.
+    SharedTargetMissing,
+    /// Space keeps its own local regular folder (not linked to host): skip Marketplace receipt pooling/pruning.
+    LocalUnshared,
+    /// Pure JSON mode (unit tests without an on-disk directory): pool receipts without disk pruning.
+    Unchecked,
+}
+
+fn provenance_rank(
+    obj: &Map<String, Value>,
+    manifest_version: Option<&str>,
+    source_rank: u8,
+) -> (bool, (String, u32), u8) {
+    let version_matches_disk = manifest_version.is_some_and(|disk_ver| {
+        obj.get("installedFrom")
+            .and_then(Value::as_object)
+            .and_then(|ifrom| ifrom.get("version"))
+            .and_then(Value::as_str)
+            .map(str::trim)
+            == Some(disk_ver)
+    });
+    let installed_at = obj
+        .get("installProvenance")
+        .and_then(Value::as_object)
+        .and_then(|prov| prov.get("installedAt"))
+        .and_then(Value::as_str)
+        .map_or_else(|| (String::new(), 0), parse_rfc3339_sort_key);
+    (version_matches_disk, installed_at, source_rank)
+}
+
+fn extract_safe_provenance(obj: &Map<String, Value>) -> Map<String, Value> {
+    let mut out = Map::new();
+    for &key in SAFE_PROVENANCE_KEYS {
+        if let Some(val) = obj.get(key) {
+            out.insert(key.to_string(), val.clone());
+        }
+    }
+    out
+}
+
+fn build_safe_user_settings(host_map: &Map<String, Value>) -> Option<Map<String, Value>> {
+    let Value::Object(settings) = host_map.get("userSettings")? else {
+        return None;
+    };
+    let mut safe_settings = Map::new();
+    for &key in SAFE_USER_SETTINGS_KEYS {
+        if let Some(val) = settings.get(key) {
+            safe_settings.insert(key.to_string(), val.clone());
+        }
+    }
+    (!safe_settings.is_empty()).then_some(safe_settings)
+}
+
+fn section_object<'a>(map: &'a Map<String, Value>, section: &str) -> Option<&'a Map<String, Value>> {
+    map.get(section).and_then(Value::as_object)
+}
+
+/// Reconciles either `"plugins"` or `"skills"` inside a Space's `config.json`:
+/// - Pools `installedFrom` and `installProvenance` across Primary and sibling shared Spaces.
+/// - Replaces the allowlisted provenance fields as a unit on existing Space entries while preserving
+///   per-Space `enabled` toggles and `mcp` variables (and stripping donor `mcp` variables).
+/// - Drops orphaned Marketplace entries (`installedFrom` present) only on confirmed disk absence
+///   (preserving entries on unreadable metadata, built-in non-`installedFrom` toggles such as `swarm`,
+///   and local non-junction Space folders).
+fn reconcile_provenance_section(
+    section: &str,
+    primary_map: &Map<String, Value>,
+    sibling_maps: &[Map<String, Value>],
+    mode: SectionSyncMode<'_>,
+    dst_map: &mut Map<String, Value>,
+) -> bool {
+    let mut all_keys = BTreeSet::new();
+    if let Some(p_entries) = section_object(primary_map, section) {
+        all_keys.extend(p_entries.keys().cloned());
+    }
+    if !matches!(mode, SectionSyncMode::LocalUnshared) {
+        for sib in sibling_maps {
+            if let Some(s_entries) = section_object(sib, section) {
+                all_keys.extend(s_entries.keys().cloned());
+            }
+        }
+    }
+    if let Some(d_entries) = section_object(dst_map, section) {
+        all_keys.extend(d_entries.keys().cloned());
+    }
+    if all_keys.is_empty() {
+        return false;
     }
 
-    if let Some(parent) = dst_cfg.parent() {
-        fs::create_dir_all(parent)?;
-    }
-
-    if !dst_cfg.exists() {
-        let serialized = serde_json::to_string_pretty(&Value::Object(sanitized))?;
-        crate::atomic_write_str(dst_cfg, &serialized)?;
-        return Ok(());
-    }
-
-    let Ok(raw_dst) = fs::read_to_string(dst_cfg) else {
-        return Ok(());
-    };
-    let Ok(Value::Object(mut dst_map)) = serde_json::from_str::<Value>(&raw_dst) else {
-        return Ok(());
-    };
-
+    let section_existed = dst_map.get(section).is_some_and(Value::is_object);
+    let mut dst_entries = dst_map
+        .get(section)
+        .and_then(Value::as_object)
+        .cloned()
+        .unwrap_or_default();
     let mut changed = false;
-    for section in ["plugins", "sidecars"] {
-        if let Some(Value::Object(src_entries)) = sanitized.get(section) {
-            let dst_entry = dst_map
-                .entry(section.to_string())
-                .or_insert_with(|| Value::Object(Map::new()));
-            if let Value::Object(dst_entries) = dst_entry {
-                for (k, v) in src_entries {
-                    if !dst_entries.contains_key(k) {
-                        dst_entries.insert(k.clone(), v.clone());
-                        changed = true;
+
+    for key in all_keys {
+        let primary_val = section_object(primary_map, section).and_then(|m| m.get(&key));
+
+        if matches!(mode, SectionSyncMode::LocalUnshared) {
+            if section == "plugins" && !dst_entries.contains_key(&key) {
+                if let Some(p_val) = primary_val {
+                    if !entry_has_installed_from(p_val) {
+                        if let Some(p_obj) = p_val.as_object() {
+                            let mut seeded = extract_safe_provenance(p_obj);
+                            if let Some(Value::Bool(enabled)) = p_obj.get("enabled") {
+                                seeded.insert("enabled".to_string(), Value::Bool(*enabled));
+                            }
+                            if !seeded.is_empty() {
+                                dst_entries.insert(key, Value::Object(seeded));
+                                changed = true;
+                            }
+                        }
                     }
                 }
             }
+            continue;
+        }
+
+        let mut dir_candidates = vec![dst_entries.get(&key), primary_val];
+        for sib in sibling_maps {
+            dir_candidates.push(section_object(sib, section).and_then(|m| m.get(&key)));
+        }
+        let resolved_dir = resolve_entry_dir_name(&key, &dir_candidates);
+
+        let disk_state = match mode {
+            SectionSyncMode::SharedDir(root) => match resolved_dir {
+                Some(dir_name) => inspect_shared_entry(root, dir_name),
+                None => DiskEntryState::Unreadable,
+            },
+            SectionSyncMode::SharedTargetMissing => DiskEntryState::ConfirmedAbsent,
+            SectionSyncMode::Unchecked => DiskEntryState::PresentDir,
+            SectionSyncMode::LocalUnshared => unreachable!(),
+        };
+
+        if disk_state == DiskEntryState::Unreadable {
+            continue;
+        }
+
+        if disk_state == DiskEntryState::ConfirmedAbsent {
+            if let Some(existing) = dst_entries.get(&key) {
+                if entry_has_installed_from(existing) {
+                    dst_entries.remove(&key);
+                    changed = true;
+                }
+            } else if section == "plugins" {
+                if let Some(p_val) = primary_val {
+                    if !entry_has_installed_from(p_val) {
+                        if let Some(p_obj) = p_val.as_object() {
+                            let mut seeded = extract_safe_provenance(p_obj);
+                            if let Some(Value::Bool(enabled)) = p_obj.get("enabled") {
+                                seeded.insert("enabled".to_string(), Value::Bool(*enabled));
+                            }
+                            if !seeded.is_empty() {
+                                dst_entries.insert(key, Value::Object(seeded));
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+            }
+            continue;
+        }
+
+        let manifest_version = if section == "plugins" {
+            match (mode, resolved_dir) {
+                (SectionSyncMode::SharedDir(root), Some(dir_name)) => {
+                    read_plugin_manifest_version(root, dir_name)
+                }
+                _ => None,
+            }
+        } else {
+            None
+        };
+
+        let mut best_rank: Option<(bool, (String, u32), u8)> = None;
+        let mut best_prov: Option<Map<String, Value>> = None;
+
+        let mut consider = |candidate: Option<&Value>, source_rank: u8| {
+            let Some(val) = candidate else {
+                return;
+            };
+            if !entry_has_installed_from(val) {
+                return;
+            }
+            if let Some(obj) = val.as_object() {
+                let rank = provenance_rank(obj, manifest_version.as_deref(), source_rank);
+                if best_rank.as_ref().is_none_or(|curr| rank > *curr) {
+                    best_rank = Some(rank);
+                    best_prov = Some(extract_safe_provenance(obj));
+                }
+            }
+        };
+
+        consider(primary_val, 2);
+        for sib in sibling_maps {
+            consider(section_object(sib, section).and_then(|m| m.get(&key)), 1);
+        }
+        consider(dst_entries.get(&key), 0);
+
+        if let Some(Value::Object(dst_obj)) = dst_entries.get_mut(&key) {
+            if let Some(win) = best_prov {
+                for &pkey in SAFE_PROVENANCE_KEYS {
+                    match win.get(pkey) {
+                        Some(pval) => {
+                            if dst_obj.get(pkey) != Some(pval) {
+                                dst_obj.insert(pkey.to_string(), pval.clone());
+                                changed = true;
+                            }
+                        }
+                        None => {
+                            if dst_obj.remove(pkey).is_some() {
+                                changed = true;
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            let mut new_obj = Map::new();
+            if section == "plugins" {
+                if let Some(Value::Bool(enabled)) =
+                    primary_val.and_then(Value::as_object).and_then(|o| o.get("enabled"))
+                {
+                    new_obj.insert("enabled".to_string(), Value::Bool(*enabled));
+                }
+            }
+            if let Some(win) = best_prov {
+                for (k, v) in win {
+                    new_obj.insert(k, v);
+                }
+            } else if let Some(p_obj) = primary_val.and_then(Value::as_object) {
+                for (k, v) in extract_safe_provenance(p_obj) {
+                    new_obj.insert(k, v);
+                }
+            }
+            if !new_obj.is_empty() || primary_val.is_some_and(Value::is_object) {
+                dst_entries.insert(key, Value::Object(new_obj));
+                changed = true;
+            }
         }
     }
 
-    if changed {
+    if changed && (!dst_entries.is_empty() || section_existed) {
+        dst_map.insert(section.to_string(), Value::Object(dst_entries));
+    }
+    changed
+}
+
+/// Seeds a sanitized `.gemini/config/config.json` on first Space setup (preserving safe
+/// non-identity permission/model presets while stripping remote-control, billing, and per-Space
+/// `mcp` variables), pools Marketplace `installedFrom` provenance across Primary and sibling
+/// shared Spaces, backfills or upgrades existing Space entries as a unit without clobbering
+/// Space-local `enabled` toggles, and cleans up uninstalled Marketplace receipts absent from disk.
+fn reconcile_sanitized_gemini_config_with_sources(
+    primary_cfg: &Path,
+    sibling_plugin_cfgs: &[PathBuf],
+    sibling_skill_cfgs: &[PathBuf],
+    plugins_mode: SectionSyncMode<'_>,
+    skills_mode: SectionSyncMode<'_>,
+    dst_cfg: &Path,
+) -> Result<(), CoGravityError> {
+    let primary_map = read_json_object(primary_cfg).unwrap_or_default();
+    let sibling_plugin_maps: Vec<Map<String, Value>> = if matches!(
+        plugins_mode,
+        SectionSyncMode::SharedDir(_) | SectionSyncMode::Unchecked
+    ) {
+        sibling_plugin_cfgs
+            .iter()
+            .filter_map(|p| read_json_object(p))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let sibling_skill_maps: Vec<Map<String, Value>> = if matches!(
+        skills_mode,
+        SectionSyncMode::SharedDir(_) | SectionSyncMode::Unchecked
+    ) {
+        sibling_skill_cfgs
+            .iter()
+            .filter_map(|p| read_json_object(p))
+            .collect()
+    } else {
+        Vec::new()
+    };
+
+    let dst_existed = dst_cfg.exists();
+    let mut dst_map = if dst_existed {
+        let Some(parsed) = read_json_object(dst_cfg) else {
+            return Ok(());
+        };
+        parsed
+    } else {
+        Map::new()
+    };
+
+    if !dst_existed
+        && primary_map.is_empty()
+        && sibling_plugin_maps.is_empty()
+        && sibling_skill_maps.is_empty()
+    {
+        return Ok(());
+    }
+
+    let mut changed = false;
+
+    if !dst_existed {
+        if let Some(safe_settings) = build_safe_user_settings(&primary_map) {
+            dst_map.insert("userSettings".to_string(), Value::Object(safe_settings));
+            changed = true;
+        }
+    }
+
+    if let Some(src_sidecars) = section_object(&primary_map, "sidecars") {
+        let mut sidecars_changed = false;
+        let mut dst_sidecars = dst_map
+            .get("sidecars")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        for (k, v) in src_sidecars {
+            if !dst_sidecars.contains_key(k) {
+                dst_sidecars.insert(k.clone(), v.clone());
+                sidecars_changed = true;
+            }
+        }
+        if sidecars_changed {
+            dst_map.insert("sidecars".to_string(), Value::Object(dst_sidecars));
+            changed = true;
+        }
+    }
+
+    if reconcile_provenance_section(
+        "plugins",
+        &primary_map,
+        &sibling_plugin_maps,
+        plugins_mode,
+        &mut dst_map,
+    ) {
+        changed = true;
+    }
+
+    if reconcile_provenance_section(
+        "skills",
+        &primary_map,
+        &sibling_skill_maps,
+        skills_mode,
+        &mut dst_map,
+    ) {
+        changed = true;
+    }
+
+    if (!dst_existed && !dst_map.is_empty()) || (dst_existed && changed) {
+        if let Some(parent) = dst_cfg.parent() {
+            fs::create_dir_all(parent)?;
+        }
         let serialized = serde_json::to_string_pretty(&Value::Object(dst_map))?;
         crate::atomic_write_str(dst_cfg, &serialized)?;
     }
+
     Ok(())
+}
+
+#[cfg(test)]
+fn reconcile_sanitized_gemini_config(src_cfg: &Path, dst_cfg: &Path) -> Result<(), CoGravityError> {
+    reconcile_sanitized_gemini_config_with_sources(
+        src_cfg,
+        &[],
+        &[],
+        SectionSyncMode::Unchecked,
+        SectionSyncMode::Unchecked,
+        dst_cfg,
+    )
+}
+
+#[cfg(windows)]
+fn junction_points_to(link: &Path, expected_target: &Path) -> bool {
+    if !junction::exists(link).unwrap_or(false) {
+        return false;
+    }
+    let Ok(current) = junction::get_target(link) else {
+        return false;
+    };
+    let current_key = crate::normalize_path_key(&current);
+    if current_key == crate::normalize_path_key(expected_target) {
+        return true;
+    }
+    expected_target
+        .canonicalize()
+        .ok()
+        .is_some_and(|resolved| current_key == crate::normalize_path_key(&resolved))
+}
+
+#[cfg(not(windows))]
+fn junction_points_to(link: &Path, expected_target: &Path) -> bool {
+    let Ok(meta) = fs::symlink_metadata(link) else {
+        return false;
+    };
+    if !is_reparse_point(&meta) {
+        return false;
+    }
+    fs::read_link(link).ok().is_some_and(|current| {
+        crate::normalize_path_key(&current) == crate::normalize_path_key(expected_target)
+    })
+}
+
+fn resolve_section_sync_mode<'a>(link: &Path, host_target: &'a Path) -> SectionSyncMode<'a> {
+    if junction_points_to(link, host_target) {
+        match fs::metadata(host_target) {
+            Ok(meta) if meta.is_dir() => SectionSyncMode::SharedDir(host_target),
+            Ok(_) => SectionSyncMode::SharedTargetMissing,
+            Err(err) if err.kind() == ErrorKind::NotFound => SectionSyncMode::SharedTargetMissing,
+            Err(_) => SectionSyncMode::Unchecked,
+        }
+    } else if fs::symlink_metadata(link).is_ok() {
+        SectionSyncMode::LocalUnshared
+    } else {
+        match fs::metadata(host_target) {
+            Err(err) if err.kind() == ErrorKind::NotFound => SectionSyncMode::SharedTargetMissing,
+            _ => SectionSyncMode::LocalUnshared,
+        }
+    }
+}
+
+fn collect_sibling_shared_configs(
+    spaces_root: &Path,
+    current_space_id: &str,
+    rel_folder: &Path,
+    expected_target: &Path,
+) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(spaces_root) else {
+        return Vec::new();
+    };
+    let mut cfgs = Vec::new();
+    for entry in entries.flatten() {
+        let sib_name = entry.file_name();
+        let sib_str = sib_name.to_string_lossy();
+        let is_self = if cfg!(windows) {
+            sib_str.eq_ignore_ascii_case(current_space_id)
+        } else {
+            sib_str == current_space_id
+        };
+        if is_self {
+            continue;
+        }
+        let sib_home = entry.path().join("home");
+        let sib_link = sib_home.join(rel_folder);
+        let sib_cfg = sib_home.join(".gemini").join("config").join("config.json");
+        if junction_points_to(&sib_link, expected_target) && sib_cfg.is_file() {
+            cfgs.push(sib_cfg);
+        }
+    }
+    cfgs.sort();
+    cfgs
 }
 
 /// Links or unlinks strictly non-credential host skills, plugins, sidecars, and sanitized presets
 /// so Vibe Coders keep their Antigravity 2.0 tools across accounts without leaking Google sessions.
-fn reconcile_shared_skills(home_dir: &Path, enabled: bool) -> Result<(), CoGravityError> {
+fn reconcile_shared_skills(
+    spaces_root: &Path,
+    space_id: &str,
+    home_dir: &Path,
+    enabled: bool,
+) -> Result<(), CoGravityError> {
     let gemini_dir = home_dir.join(".gemini");
     fs::create_dir_all(&gemini_dir)?;
 
@@ -583,9 +1069,39 @@ fn reconcile_shared_skills(home_dir: &Path, enabled: bool) -> Result<(), CoGravi
                 let _ = fs::copy(&src_gemini_md, &dst_gemini_md);
             }
 
+            let plugins_rel = PathBuf::from(".gemini").join("config").join("plugins");
+            let skills_rel = PathBuf::from(".gemini").join("config").join("skills");
+            let real_plugins_dir = real_h.join(&plugins_rel);
+            let real_skills_dir = real_h.join(&skills_rel);
+            let space_plugins_link = home_dir.join(&plugins_rel);
+            let space_skills_link = home_dir.join(&skills_rel);
+
+            let plugins_mode = resolve_section_sync_mode(&space_plugins_link, &real_plugins_dir);
+            let skills_mode = resolve_section_sync_mode(&space_skills_link, &real_skills_dir);
+
+            let sibling_plugin_cfgs = match plugins_mode {
+                SectionSyncMode::SharedDir(target) => {
+                    collect_sibling_shared_configs(spaces_root, space_id, &plugins_rel, target)
+                }
+                _ => Vec::new(),
+            };
+            let sibling_skill_cfgs = match skills_mode {
+                SectionSyncMode::SharedDir(target) => {
+                    collect_sibling_shared_configs(spaces_root, space_id, &skills_rel, target)
+                }
+                _ => Vec::new(),
+            };
+
             let src_cfg = real_h.join(".gemini").join("config").join("config.json");
             let dst_cfg = gemini_dir.join("config").join("config.json");
-            reconcile_sanitized_gemini_config(&src_cfg, &dst_cfg)?;
+            reconcile_sanitized_gemini_config_with_sources(
+                &src_cfg,
+                &sibling_plugin_cfgs,
+                &sibling_skill_cfgs,
+                plugins_mode,
+                skills_mode,
+                &dst_cfg,
+            )?;
         }
     }
 
@@ -678,7 +1194,14 @@ pub fn prepare_space_for_launch(
 
     ensure_user_known_folders(&paths.home)?;
     ensure_keyring_bypass_markers(&paths.home)?;
-    reconcile_shared_skills(&paths.home, space.share_skills_and_plugins)?;
+    if !is_currently_running {
+        reconcile_shared_skills(
+            spaces_root,
+            &space.id,
+            &paths.home,
+            space.share_skills_and_plugins,
+        )?;
+    }
 
     let theme = resolve_theme(&space.theme_id);
     configure_app_storage(&paths.user_data, &theme.hub_surface_color)?;
@@ -711,7 +1234,7 @@ pub fn sync_stopped_space_shared_skills(
     if !paths.home.is_dir() {
         return Ok(());
     }
-    reconcile_shared_skills(&paths.home, enabled)
+    reconcile_shared_skills(spaces_root, space_id, &paths.home, enabled)
 }
 
 /// Manually heals stale crash locks and clears ephemeral GPU/V8 caches of a stopped Space
@@ -1099,16 +1622,20 @@ mod tests {
         let _ = fs::remove_dir_all(&base);
         let spaces_root = base.join("spaces");
         let host_plugins = base.join("host-plugins");
+        let host_cfg_skills = base.join("host-cfg-skills");
         let host_sidecars = base.join("host-sidecars");
         let host_ag_skills = base.join("host-ag-skills");
         fs::create_dir_all(&host_plugins).expect("create host plugins target");
+        fs::create_dir_all(&host_cfg_skills).expect("create host cfg skills target");
         fs::create_dir_all(&host_sidecars).expect("create host sidecars target");
         fs::create_dir_all(&host_ag_skills).expect("create host ag skills target");
 
         let s_plugins = host_plugins.join("plugin-sentinel.txt");
+        let s_cfg_skills = host_cfg_skills.join("cfg-skill-sentinel.txt");
         let s_sidecars = host_sidecars.join("sidecar-sentinel.txt");
         let s_skills = host_ag_skills.join("skill-sentinel.txt");
         fs::write(&s_plugins, "keep-plugins").expect("write plugin sentinel");
+        fs::write(&s_cfg_skills, "keep-cfg-skills").expect("write cfg skill sentinel");
         fs::write(&s_sidecars, "keep-sidecars").expect("write sidecar sentinel");
         fs::write(&s_skills, "keep-skills").expect("write skill sentinel");
 
@@ -1121,6 +1648,11 @@ mod tests {
             &host_plugins,
         )
         .expect("link plugins");
+        ensure_junction(
+            &paths.home.join(".gemini").join("config").join("skills"),
+            &host_cfg_skills,
+        )
+        .expect("link cfg skills");
         ensure_junction(
             &paths.home.join(".gemini").join("config").join("sidecars"),
             &host_sidecars,
@@ -1135,6 +1667,10 @@ mod tests {
         remove_space_sandbox(&spaces_root, "acct-junc").expect("delete sandbox safely");
         assert!(!paths.root.exists());
         assert_eq!(fs::read_to_string(&s_plugins).expect("read"), "keep-plugins");
+        assert_eq!(
+            fs::read_to_string(&s_cfg_skills).expect("read"),
+            "keep-cfg-skills"
+        );
         assert_eq!(fs::read_to_string(&s_sidecars).expect("read"), "keep-sidecars");
         assert_eq!(fs::read_to_string(&s_skills).expect("read"), "keep-skills");
 
@@ -1385,6 +1921,520 @@ mod tests {
             fs::read_to_string(&host_sentinel).expect("host skill sentinel must survive"),
             "host-skill-intact"
         );
+
+        let _ = remove_tree_no_follow(&base);
+    }
+
+    #[test]
+    fn backfills_and_upgrades_installed_from_while_preserving_space_toggles_and_mcp_isolation() {
+        let base = std::env::temp_dir().join(format!("cogravity_prov_bf_{}", std::process::id()));
+        let _ = remove_tree_no_follow(&base);
+        let plugins_dir = base.join("shared_plugins");
+        fs::create_dir_all(plugins_dir.join("firecrawl")).expect("create firecrawl dir");
+        fs::write(
+            plugins_dir.join("firecrawl").join("plugin.json"),
+            r#"{"name":"firecrawl","version":"1.8.0"}"#,
+        )
+        .expect("write v1.8.0 manifest");
+
+        let primary_cfg = base.join("primary_config.json");
+        let dst_cfg = base.join("space_config.json");
+        fs::write(
+            &primary_cfg,
+            r#"{
+                "plugins": {
+                    "firecrawl": {
+                        "enabled": true,
+                        "installProvenance": { "installedAt": "2026-12-11T20:37:32.315063800Z" },
+                        "installedFrom": {
+                            "id": "antigravity-plugins-partners/plugin/firecrawl",
+                            "marketplace": "antigravity-plugins-partners",
+                            "version": "1.8.0"
+                        },
+                        "mcp": { "variables": { "PRIMARY_ONLY_SECRET": "do-not-leak" } }
+                    }
+                }
+            }"#,
+        )
+        .expect("write primary cfg");
+        fs::write(
+            &dst_cfg,
+            r#"{
+                "plugins": {
+                    "firecrawl": {
+                        "enabled": false,
+                        "mcp": { "variables": { "SPACE_LOCAL_VAR": "keep-me" } }
+                    }
+                }
+            }"#,
+        )
+        .expect("write space cfg without installedFrom");
+
+        reconcile_sanitized_gemini_config_with_sources(
+            &primary_cfg,
+            &[],
+            &[],
+            SectionSyncMode::SharedDir(&plugins_dir),
+            SectionSyncMode::LocalUnshared,
+            &dst_cfg,
+        )
+        .expect("backfill installedFrom");
+
+        let after_bf: Value =
+            serde_json::from_str(&fs::read_to_string(&dst_cfg).expect("read dst")).expect("parse");
+        let fc = &after_bf["plugins"]["firecrawl"];
+        assert_eq!(fc["enabled"], Value::Bool(false));
+        assert_eq!(
+            fc["installedFrom"]["id"],
+            Value::String("antigravity-plugins-partners/plugin/firecrawl".to_string())
+        );
+        assert_eq!(fc["installedFrom"]["version"], Value::String("1.8.0".to_string()));
+        assert_eq!(
+            fc["mcp"]["variables"]["SPACE_LOCAL_VAR"],
+            Value::String("keep-me".to_string())
+        );
+        assert!(fc["mcp"]["variables"].get("PRIMARY_ONLY_SECRET").is_none());
+
+        // Upgrade plugin on disk and in Primary to 1.9.0 with NO installProvenance;
+        // Space must upgrade version AND drop the stale v1.8.0 installProvenance as a unit
+        // while keeping enabled=false and SPACE_LOCAL_VAR intact.
+        fs::write(
+            plugins_dir.join("firecrawl").join("plugin.json"),
+            r#"{"name":"firecrawl","version":"1.9.0"}"#,
+        )
+        .expect("write v1.9.0 manifest");
+        fs::write(
+            &primary_cfg,
+            r#"{
+                "plugins": {
+                    "firecrawl": {
+                        "enabled": true,
+                        "installedFrom": {
+                            "id": "antigravity-plugins-partners/plugin/firecrawl",
+                            "marketplace": "antigravity-plugins-partners",
+                            "version": "1.9.0"
+                        }
+                    }
+                }
+            }"#,
+        )
+        .expect("write upgraded primary cfg without installProvenance");
+
+        reconcile_sanitized_gemini_config_with_sources(
+            &primary_cfg,
+            &[],
+            &[],
+            SectionSyncMode::SharedDir(&plugins_dir),
+            SectionSyncMode::LocalUnshared,
+            &dst_cfg,
+        )
+        .expect("upgrade installedFrom version");
+
+        let after_up: Value =
+            serde_json::from_str(&fs::read_to_string(&dst_cfg).expect("read upgraded"))
+                .expect("parse");
+        assert_eq!(after_up["plugins"]["firecrawl"]["enabled"], Value::Bool(false));
+        assert_eq!(
+            after_up["plugins"]["firecrawl"]["installedFrom"]["version"],
+            Value::String("1.9.0".to_string())
+        );
+        assert!(
+            after_up["plugins"]["firecrawl"].get("installProvenance").is_none(),
+            "stale v1.8.0 installProvenance must be dropped when winning v1.9.0 receipt omits it"
+        );
+        assert_eq!(
+            after_up["plugins"]["firecrawl"]["mcp"]["variables"]["SPACE_LOCAL_VAR"],
+            Value::String("keep-me".to_string())
+        );
+
+        let _ = remove_tree_no_follow(&base);
+    }
+
+    #[test]
+    fn pools_sibling_space_provenance_and_keeps_primary_read_only() {
+        let base = std::env::temp_dir().join(format!("cogravity_prov_sib_{}", std::process::id()));
+        let _ = remove_tree_no_follow(&base);
+        let plugins_dir = base.join("shared_plugins");
+        fs::create_dir_all(plugins_dir.join("firecrawl")).expect("create firecrawl dir");
+        fs::write(
+            plugins_dir.join("firecrawl").join("plugin.json"),
+            r#"{"name":"firecrawl","version":"1.8.0"}"#,
+        )
+        .expect("write manifest");
+
+        let primary_cfg = base.join("primary_config.json");
+        let primary_original = r#"{"plugins":{},"userSettings":{"permissionPreset":"Turbo"}}"#;
+        fs::write(&primary_cfg, primary_original).expect("write primary cfg");
+
+        let space_a_cfg = base.join("space_a_config.json");
+        fs::write(
+            &space_a_cfg,
+            r#"{
+                "plugins": {
+                    "firecrawl": {
+                        "enabled": false,
+                        "installProvenance": { "installedAt": "2026-12-11T20:37:32.315063800Z" },
+                        "installedFrom": {
+                            "id": "antigravity-plugins-partners/plugin/firecrawl",
+                            "marketplace": "antigravity-plugins-partners",
+                            "version": "1.8.0"
+                        },
+                        "mcp": { "variables": { "SIB_SECRET": "never-copy" } }
+                    }
+                }
+            }"#,
+        )
+        .expect("write space-a cfg");
+
+        let space_b_cfg = base.join("space_b_config.json");
+        reconcile_sanitized_gemini_config_with_sources(
+            &primary_cfg,
+            std::slice::from_ref(&space_a_cfg),
+            &[],
+            SectionSyncMode::SharedDir(&plugins_dir),
+            SectionSyncMode::LocalUnshared,
+            &space_b_cfg,
+        )
+        .expect("seed space-b with sibling provenance");
+
+        let parsed_b: Value =
+            serde_json::from_str(&fs::read_to_string(&space_b_cfg).expect("read space-b"))
+                .expect("parse");
+        let fc_b = &parsed_b["plugins"]["firecrawl"];
+        assert_eq!(
+            fc_b["installedFrom"]["id"],
+            Value::String("antigravity-plugins-partners/plugin/firecrawl".to_string())
+        );
+        // Sibling disablement and MCP variables must never leak into space-b.
+        assert!(fc_b.get("enabled").is_none());
+        assert!(fc_b.get("mcp").is_none());
+
+        // Reconciling space-a against Primary (which lacks firecrawl) must retain space-a's valid receipt
+        // because plugins/firecrawl still exists on disk.
+        reconcile_sanitized_gemini_config_with_sources(
+            &primary_cfg,
+            &[space_b_cfg],
+            &[],
+            SectionSyncMode::SharedDir(&plugins_dir),
+            SectionSyncMode::LocalUnshared,
+            &space_a_cfg,
+        )
+        .expect("reconcile space-a");
+        let parsed_a: Value =
+            serde_json::from_str(&fs::read_to_string(&space_a_cfg).expect("read space-a"))
+                .expect("parse");
+        assert_eq!(
+            parsed_a["plugins"]["firecrawl"]["installedFrom"]["version"],
+            Value::String("1.8.0".to_string())
+        );
+        assert_eq!(
+            fs::read_to_string(&primary_cfg).expect("read primary"),
+            primary_original,
+            "Primary config.json must stay strictly read-only"
+        );
+
+        let _ = remove_tree_no_follow(&base);
+    }
+
+    #[test]
+    fn prunes_uninstalled_marketplace_receipts_while_preserving_builtin_plugin_toggles() {
+        let base = std::env::temp_dir().join(format!("cogravity_prov_prune_{}", std::process::id()));
+        let _ = remove_tree_no_follow(&base);
+        let plugins_dir = base.join("shared_plugins");
+        fs::create_dir_all(&plugins_dir).expect("create empty shared plugins dir");
+
+        let primary_cfg = base.join("primary_config.json");
+        fs::write(
+            &primary_cfg,
+            r#"{
+                "plugins": {
+                    "stale-marketplace": {
+                        "installedFrom": {
+                            "id": "antigravity-plugins-partners/plugin/stale",
+                            "marketplace": "antigravity-plugins-partners",
+                            "version": "1.0.0"
+                        }
+                    },
+                    "swarm": { "enabled": false }
+                }
+            }"#,
+        )
+        .expect("write primary cfg");
+
+        let dst_cfg = base.join("space_config.json");
+        fs::write(
+            &dst_cfg,
+            r#"{
+                "plugins": {
+                    "removed-plugin": {
+                        "installedFrom": {
+                            "id": "antigravity-plugins-partners/plugin/removed",
+                            "marketplace": "antigravity-plugins-partners",
+                            "version": "1.0.0"
+                        }
+                    },
+                    "swarm": { "enabled": true }
+                }
+            }"#,
+        )
+        .expect("write space cfg");
+
+        reconcile_sanitized_gemini_config_with_sources(
+            &primary_cfg,
+            &[],
+            &[],
+            SectionSyncMode::SharedDir(&plugins_dir),
+            SectionSyncMode::LocalUnshared,
+            &dst_cfg,
+        )
+        .expect("prune uninstalled marketplace entries");
+
+        let parsed: Value =
+            serde_json::from_str(&fs::read_to_string(&dst_cfg).expect("read dst")).expect("parse");
+        let plugins = parsed["plugins"].as_object().expect("plugins object");
+        assert!(!plugins.contains_key("removed-plugin"));
+        assert!(!plugins.contains_key("stale-marketplace"));
+        assert_eq!(plugins["swarm"]["enabled"], Value::Bool(true));
+
+        // Confirmed missing shared root (e.g., host plugins dir deleted leaving dangling junction)
+        // must also prune Marketplace receipts while retaining built-in non-installedFrom toggles.
+        fs::write(
+            &dst_cfg,
+            r#"{
+                "plugins": {
+                    "dangling-plugin": {
+                        "installedFrom": {
+                            "id": "antigravity-plugins-partners/plugin/dangling",
+                            "marketplace": "antigravity-plugins-partners",
+                            "version": "1.0.0"
+                        }
+                    },
+                    "swarm": { "enabled": true }
+                }
+            }"#,
+        )
+        .expect("write dangling space cfg");
+        reconcile_sanitized_gemini_config_with_sources(
+            &primary_cfg,
+            &[],
+            &[],
+            SectionSyncMode::SharedTargetMissing,
+            SectionSyncMode::SharedTargetMissing,
+            &dst_cfg,
+        )
+        .expect("prune under confirmed missing shared target");
+        let parsed_missing: Value =
+            serde_json::from_str(&fs::read_to_string(&dst_cfg).expect("read dst")).expect("parse");
+        let plugins_missing = parsed_missing["plugins"].as_object().expect("plugins");
+        assert!(!plugins_missing.contains_key("dangling-plugin"));
+        assert_eq!(plugins_missing["swarm"]["enabled"], Value::Bool(true));
+
+        let _ = remove_tree_no_follow(&base);
+    }
+
+    #[test]
+    fn skips_marketplace_receipts_for_local_unshared_plugins_while_seeding_builtin_toggles() {
+        let base = std::env::temp_dir().join(format!("cogravity_prov_local_{}", std::process::id()));
+        let _ = remove_tree_no_follow(&base);
+        fs::create_dir_all(&base).expect("create temp base");
+
+        let primary_cfg = base.join("primary_config.json");
+        fs::write(
+            &primary_cfg,
+            r#"{
+                "plugins": {
+                    "firecrawl": {
+                        "installedFrom": {
+                            "id": "antigravity-plugins-partners/plugin/firecrawl",
+                            "marketplace": "antigravity-plugins-partners",
+                            "version": "1.9.0"
+                        }
+                    },
+                    "swarm": { "enabled": false }
+                }
+            }"#,
+        )
+        .expect("write primary cfg");
+
+        let dst_cfg = base.join("local_space_config.json");
+        fs::write(
+            &dst_cfg,
+            r#"{
+                "plugins": {
+                    "firecrawl": {
+                        "installedFrom": {
+                            "id": "antigravity-plugins-partners/plugin/firecrawl",
+                            "marketplace": "antigravity-plugins-partners",
+                            "version": "1.8.0"
+                        }
+                    }
+                }
+            }"#,
+        )
+        .expect("write local space cfg");
+
+        reconcile_sanitized_gemini_config_with_sources(
+            &primary_cfg,
+            &[],
+            &[],
+            SectionSyncMode::LocalUnshared,
+            SectionSyncMode::LocalUnshared,
+            &dst_cfg,
+        )
+        .expect("reconcile local unshared space");
+
+        let parsed: Value =
+            serde_json::from_str(&fs::read_to_string(&dst_cfg).expect("read dst")).expect("parse");
+        let plugins = parsed["plugins"].as_object().expect("plugins");
+        assert_eq!(
+            plugins["firecrawl"]["installedFrom"]["version"],
+            Value::String("1.8.0".to_string()),
+            "Local unshared plugin directory must keep its own v1.8.0 receipt"
+        );
+        assert_eq!(
+            plugins["swarm"]["enabled"],
+            Value::Bool(false),
+            "Built-in non-installedFrom toggle should still seed when missing"
+        );
+
+        let _ = remove_tree_no_follow(&base);
+    }
+
+    #[test]
+    fn sorts_rfc3339_fractional_nanoseconds_and_reconciles_skills_provenance() {
+        assert!(
+            parse_rfc3339_sort_key("2026-12-11T20:37:32.315063800Z")
+                > parse_rfc3339_sort_key("2026-12-11T20:37:32Z")
+        );
+        assert!(
+            parse_rfc3339_sort_key("2026-12-11T20:37:32.5Z")
+                > parse_rfc3339_sort_key("2026-12-11T20:37:32.315Z")
+        );
+
+        let base =
+            std::env::temp_dir().join(format!("cogravity_prov_skills_{}", std::process::id()));
+        let _ = remove_tree_no_follow(&base);
+        let skills_dir = base.join("shared_skills");
+        fs::create_dir_all(skills_dir.join("web-perf")).expect("create web-perf skill dir");
+
+        let primary_cfg = base.join("primary_config.json");
+        fs::write(
+            &primary_cfg,
+            r#"{
+                "skills": {
+                    "web-perf": {
+                        "installProvenance": { "installedAt": "2026-12-11T20:37:32Z" },
+                        "installedFrom": {
+                            "id": "antigravity-plugins-official/skill/web-perf",
+                            "marketplace": "antigravity-plugins-official",
+                            "version": "1.0.0"
+                        }
+                    }
+                }
+            }"#,
+        )
+        .expect("write primary cfg");
+
+        let sib_cfg = base.join("sib_config.json");
+        fs::write(
+            &sib_cfg,
+            r#"{
+                "skills": {
+                    "web-perf": {
+                        "installProvenance": { "installedAt": "2026-12-11T20:37:32.315063800Z" },
+                        "installedFrom": {
+                            "id": "antigravity-plugins-official/skill/web-perf",
+                            "marketplace": "antigravity-plugins-official",
+                            "version": "1.1.0"
+                        }
+                    }
+                }
+            }"#,
+        )
+        .expect("write sibling cfg with newer fractional timestamp");
+
+        let dst_cfg = base.join("space_config.json");
+        fs::write(
+            &dst_cfg,
+            r#"{
+                "skills": {
+                    "uninstalled-skill": {
+                        "installedFrom": {
+                            "id": "antigravity-plugins-official/skill/old",
+                            "marketplace": "antigravity-plugins-official",
+                            "version": "0.1.0"
+                        }
+                    },
+                    "antigravity-plugins-official/skill/web-perf": {
+                        "installDir": "web-perf",
+                        "installedFrom": {
+                            "id": "antigravity-plugins-official/skill/web-perf",
+                            "marketplace": "antigravity-plugins-official",
+                            "version": "1.1.0"
+                        }
+                    }
+                }
+            }"#,
+        )
+        .expect("write dst cfg");
+
+        reconcile_sanitized_gemini_config_with_sources(
+            &primary_cfg,
+            &[],
+            &[sib_cfg],
+            SectionSyncMode::LocalUnshared,
+            SectionSyncMode::SharedDir(&skills_dir),
+            &dst_cfg,
+        )
+        .expect("reconcile skills provenance");
+
+        let parsed: Value =
+            serde_json::from_str(&fs::read_to_string(&dst_cfg).expect("read dst")).expect("parse");
+        let skills = parsed["skills"].as_object().expect("skills object");
+        assert!(!skills.contains_key("uninstalled-skill"));
+        assert!(
+            skills.contains_key("antigravity-plugins-official/skill/web-perf"),
+            "qualified skill key with valid installDir on disk must be preserved"
+        );
+        assert_eq!(
+            skills["web-perf"]["installedFrom"]["version"],
+            Value::String("1.1.0".to_string())
+        );
+
+        let _ = remove_tree_no_follow(&base);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn sibling_donor_filter_requires_matching_junction_target() {
+        let base =
+            std::env::temp_dir().join(format!("cogravity_sib_target_{}", std::process::id()));
+        let _ = remove_tree_no_follow(&base);
+        let spaces_root = base.join("spaces");
+        let host_plugins = base.join("host_plugins");
+        let other_plugins = base.join("other_plugins");
+        fs::create_dir_all(&host_plugins).expect("create host plugins");
+        fs::create_dir_all(&other_plugins).expect("create other plugins");
+
+        let plugins_rel = PathBuf::from(".gemini").join("config").join("plugins");
+
+        // sib-same points to host_plugins
+        let same_home = space_paths(&spaces_root, "sib-same").home;
+        ensure_junction(&same_home.join(&plugins_rel), &host_plugins).expect("link same");
+        let same_cfg = same_home.join(".gemini").join("config").join("config.json");
+        fs::create_dir_all(same_cfg.parent().expect("parent")).expect("mkdir same cfg");
+        fs::write(&same_cfg, r#"{"plugins":{}}"#).expect("write same cfg");
+
+        // sib-other points to other_plugins (must be excluded)
+        let other_home = space_paths(&spaces_root, "sib-other").home;
+        ensure_junction(&other_home.join(&plugins_rel), &other_plugins).expect("link other");
+        let other_cfg = other_home.join(".gemini").join("config").join("config.json");
+        fs::create_dir_all(other_cfg.parent().expect("parent")).expect("mkdir other cfg");
+        fs::write(&other_cfg, r#"{"plugins":{}}"#).expect("write other cfg");
+
+        let donors =
+            collect_sibling_shared_configs(&spaces_root, "current-space", &plugins_rel, &host_plugins);
+        assert_eq!(donors, vec![same_cfg]);
 
         let _ = remove_tree_no_follow(&base);
     }
