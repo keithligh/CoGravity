@@ -20,7 +20,7 @@ If you run Antigravity 2.0 in **Turbo** mode (`Terminal Sandbox` off) and do not
 
 ## 1-Step Installation
 
-Run this idempotent PowerShell snippet from the CoGravity repository root once to install or update the plugin inside your global Antigravity plugins directory:
+Run this idempotent PowerShell snippet from a **regular host Windows PowerShell session** (outside an isolated CoGravity Space, because inside a Space `$env:USERPROFILE` resolves to `<space>\home`) at the CoGravity repository root once to install or update the plugin inside your global Antigravity plugins directory:
 
 ```powershell
 $dest = "$env:USERPROFILE\.gemini\config\plugins\windows-github-bridge"
@@ -28,4 +28,4 @@ New-Item -ItemType Directory -Force -Path $dest | Out-Null
 Copy-Item -Path 'extras\windows-github-bridge\*' -Destination $dest -Recurse -Force
 ```
 
-Antigravity 2.0 discovers and enables plugins under `%USERPROFILE%\.gemini\config\plugins\` automatically from the next turn (no restart required). Every CoGravity Space with **Share my installed skills, plugins & presets** enabled links `%USERPROFILE%\.gemini\config\plugins` via a live NTFS junction (if a Space was created before that folder existed on your host, it picks up the junction automatically on its next launch).
+Antigravity 2.0 discovers and enables plugins under `%USERPROFILE%\.gemini\config\plugins\` automatically from the next turn (no restart required). Every CoGravity Space with **Share my installed skills, plugins & presets** enabled and an active NTFS junction links `%USERPROFILE%\.gemini\config\plugins` automatically (if a Space was created before that folder existed on your host and does not already have a local `plugins` folder, it picks up the junction on its next launch). For independent Spaces (sharing disabled or a preserved local `plugins` folder), copy `extras\windows-github-bridge\*` into `<space>\home\.gemini\config\plugins\windows-github-bridge\` separately.
