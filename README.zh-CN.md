@@ -2,8 +2,9 @@
   <img src="docs/assets/logo.svg" width="76" height="76" alt="CoGravity Logo" />
   <h1>CoGravity</h1>
   <p>
-    <strong>在一台 Windows 电脑上同时并行运行 2、3 个以上 Google Antigravity 2.0 账号。</strong><br />
-    100% <strong>账号隔离（Account Isolation）</strong>，<em>绝非</em>账号号池。一键启动、彩色徽章桌面快捷方式、后台 <code>0 MB</code> 内存占用，专为新一代重度 Vibe Coders 打造。
+    <strong>面向未修改官方 Google Antigravity 2.0 的本地 Windows 配置文件与桌面快捷方式管理工具。</strong><br />
+    采用类似 Chrome 多配置文件的独立目录隔离，方便同一名用户在一台电脑上并行打开 2 个以上本人合法授权的账号。<br />
+    <strong>100% 账号隔离：零 OAuth 代理、零配额号池、零二进制修补、零自动轮换。</strong> 彩色徽章桌面快捷方式 · 后台 <code>0 MB</code> 内存。
   </p>
 
   <p>
@@ -243,6 +244,8 @@ flowchart LR
   绝不会。主程序 Antigravity 2.0 对 CoGravity 完全只读（仅用于展示主账号邮箱以防重复配额，以及按你的勾选建立安全的技能／插件共享联接）。
 - **我可以同时打开 2、3 或 4 个 Antigravity 2.0 窗口吗？**  
   可以。每个空间都以独立分离的 `Antigravity.exe` 进程树运行，各自拥有独立的 `--user-data-dir`、隔离的 `.gemini` 令牌存储和柔和的窗口色调。
+- **CoGravity 的 Chrome 式本地配置文件隔离，与 OAuth 代理、运行时修补工具或自动切号器有什么区别？**  
+  [Google Antigravity 附加服务条款](https://antigravity.google/terms)第 6 条与[官方常见问题](https://antigravity.google/docs/faq)所涉及的第三方工具，通常会提取或复用 Antigravity OAuth 凭据供外部客户端（如 `OpenClaw`、`OpenCode`）调用、将 Antigravity 暴露为 `localhost` 模型代理、修改 `app.asar` 或官方二进制文件、将无界面 `agy -p` 封装进其他代理工具，或监控限额自动轮换与池化账号。CoGravity **完全不做**上述任何操作：它纯粹是本地 Windows 配置目录与 `.lnk` 快捷方式管理工具（其无界面 `--launch` 桌面快捷方式在拉起 `Antigravity.exe` 后立即退出，后台 `0 MB` 内存且无常驻进程），通过独立 `--user-data-dir`、分离的 `USERPROFILE` / `HOME` 目录以及本地 Windows 凭据管理器防冲突隔离（`SSH_CONNECTION` / `SSH_CLIENT` 环境变量配合 `<space>\home\.gemini\` 内的 `-keyring-unavailable` 缓存标记，防止次要空间覆盖主程序凭据条目）来启动 Google **未修改的官方 `Antigravity.exe`**。每个窗口均由你本人在窗口内通过 Google 官方浏览器 OAuth 手动登录并手动使用；CoGravity 仅在内存中只读解析本地账号元数据以展示邮箱，并在两个空间误登同一 Google 账号时主动发出提醒。CoGravity 是独立开源工具（与 Google LLC 无关亦未获背书），Google 对服务条款的解释与执行保留唯一裁量权；详见 [**合理使用政策、风险披露与法律免责声明**](#fair-use-disclaimer)。
 - **我需要在每个 Antigravity 2.0 窗口里重复安装市场插件吗？为什么重复点 Install 会提示 `Another plugin is already installed in the folder "<name>"`？**  
   对于已启用**共享我已安装的技能、插件与预设配置**且实际通过 NTFS 目录联接共享 `.gemini\config\plugins` 的空间而言不需要（若关闭共享，或该空间保留了已有的本地 `plugins` 目录，主程序安装的插件文件则不会出现在该空间，仍保持各自独立）：每个共享市场插件只需**在主程序 Antigravity 2.0 中安装一次**即可，不要在多个窗口重复点击 Install。因为 CoGravity 通过 NTFS 目录联接共享 `.gemini\config\plugins`（以及 `.gemini\config\skills`），安装一次后插件文件会立即在主程序与所有共享空间生效，而插件的 OAuth 登录状态（`plugin_data` 和 MCP 令牌）仍按空间独立隔离（在需要使用的窗口里打开 **Skills & Customizations -> Installed -> Plugins** 登录即可）。Antigravity 2.0 会把插件文件解压到共享的 `plugins\<name>` 目录，并仅在执行安装的那一个窗口的 `config.json` 中记录市场来源凭证（`installedFrom`）；CoGravity 会在启动空间时自动跨主程序与共享空间汇聚并补齐 `installedFrom` 记录，同时保持主程序严格只读，因此优先在主程序安装一次可以让各窗口的市场 `Installed` 状态、`<plugin-card>` 登录提示和自动更新保持一致（如果之前先在某个空间安装了插件，主程序仍会在 **Installed -> Plugins** 自动加载启用，也可以在该空间卸载一次后改由主程序安装）。
 - **Git、GitHub CLI (`gh`) 和 CodeRabbit CLI 会跨空间共享吗？为什么在 Windows Antigravity 2.0 里 `gh auth status`（`The token in keyring is invalid`）或 WebSocket CLI（`403 WebSocket upgrades are not allowed`）可能会失败？**  

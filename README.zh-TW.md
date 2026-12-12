@@ -2,8 +2,9 @@
   <img src="docs/assets/logo.svg" width="76" height="76" alt="CoGravity Logo" />
   <h1>CoGravity</h1>
   <p>
-    <strong>在一台 Windows 電腦上同時並排執行 2、3 個以上 Google Antigravity 2.0 帳號。</strong><br />
-    100% <strong>帳號隔離（Account Isolation）</strong>，<em>絕非</em>帳號共用池。一鍵啟動、彩色徽章桌面捷徑、背景 <code>0 MB</code> 記憶體佔用，專為新一代重度 Vibe Coders 打造。
+    <strong>Google Antigravity 2.0 專用的本機 Windows 設定檔與桌面捷徑管理工具（啟動未修改官方主程式）。</strong><br />
+    採用類似 Chrome 多設定檔的獨立資料夾隔離，讓同一位使用者可在單一電腦上並排開啟 2 個以上本人合法授權的帳號。<br />
+    <strong>100% 帳號隔離：零 OAuth 代理、零額度共用池、零執行檔修補、零自動輪替。</strong> 彩色徽章桌面捷徑 · 背景 <code>0 MB</code> 記憶體。
   </p>
 
   <p>
@@ -243,6 +244,8 @@ flowchart LR
   絕不會。主程式 Antigravity 2.0 對 CoGravity 而言是嚴格唯讀的（僅用於顯示主帳號信箱以防止重複額度，以及依您勾選建立安全的技能／外掛共用連結）。
 - **我可以同時開啟 2、3 或 4 個 Antigravity 2.0 視窗嗎？**  
   可以。每個空間都以獨立分離的 `Antigravity.exe` 行程樹運作，各自具備獨立的 `--user-data-dir`、隔離的 `.gemini` 權杖目錄與柔和視窗色調。
+- **CoGravity 的 Chrome 式本機設定檔隔離，與 OAuth 代理、執行檔修補工具或自動切號器有何不同？**  
+  [Google Antigravity 附加服務條款](https://antigravity.google/terms)第 6 條與[官方常見問題](https://antigravity.google/docs/faq)所規範的第三方工具，通常會擷取或重用 Antigravity OAuth 憑證供外部軟體（如 `OpenClaw`、`OpenCode`）連線、將 Antigravity 封裝為 `localhost` 模型代理、修補 `app.asar` 或官方執行檔、將無介面 `agy -p` 包裝進其他代理工具，或偵測限額以自動輪替與合併帳號池。CoGravity **完全不做**上述任何行為：它純粹是本機 Windows 設定檔資料夾與 `.lnk` 捷徑管理工具（其無介面 `--launch` 桌面捷徑在拉起 `Antigravity.exe` 後立即結束，背景 `0 MB` 記憶體且無常駐服務），透過獨立 `--user-data-dir`、分離的 `USERPROFILE` / `HOME` 目錄與本機 Windows 認證管理員防衝突隔離（`SSH_CONNECTION` / `SSH_CLIENT` 環境變數搭配 `<space>\home\.gemini\` 內的 `-keyring-unavailable` 快取標記，避免次要空間覆寫主程式金鑰）來啟動 Google **未修改的官方 `Antigravity.exe`**。每個視窗皆由您本人在視窗內透過 Google 官方瀏覽器 OAuth 手動登入並手動操作；CoGravity 僅於記憶體中唯讀解析本機帳號資訊以顯示信箱，並在兩個空間誤登同一 Google 帳號時主動提醒。CoGravity 為獨立開源工具（與 Google LLC 無關亦未獲背書），Google 對服務條款之解釋與執行保有唯一裁量權；詳見 [**合理使用政策、風險揭露與法律免責聲明**](#fair-use-disclaimer)。
 - **我需要在每個 Antigravity 2.0 視窗裡重複安裝市集外掛嗎？為什麼重複點 Install 會出現 `Another plugin is already installed in the folder "<name>"`？**  
   對於已啟用**共用我已安裝的技能、外掛與偏好設定**且實際透過 NTFS 目錄連結共用 `.gemini\config\plugins` 的空間而言不需要（若關閉共用，或該空間保留了既有的本機 `plugins` 資料夾，主程式安裝的外掛檔案則不會出現在該空間，仍維持各自獨立）：每個共用市集外掛只需**在主程式 Antigravity 2.0 中安裝一次**即可，不必在多個視窗重複點擊 Install。因為 CoGravity 透過 NTFS 目錄連結共用 `.gemini\config\plugins`（與 `.gemini\config\skills`），安裝一次後檔案就會立即同步至主程式與所有共用空間，而外掛的 OAuth 登入狀態（`plugin_data` 與 MCP 權杖）則依空間各自隔離（只要在需要使用的視窗前往 **Skills & Customizations -> Installed -> Plugins** 完成登入即可）。Antigravity 2.0 會將外掛檔案寫入共用的 `plugins\<name>` 資料夾，並僅在執行安裝的那個視窗的 `config.json` 中寫入市集來源紀錄（`installedFrom`）；CoGravity 會在啟動空間時自動跨主程式與共用空間補齊並同步 `installedFrom` 紀錄，同時維持主程式完全唯讀，因此在主程式安裝一次即可讓各視窗的市集 `Installed` 狀態、`<plugin-card>` 登入提示與自動更新保持一致（若您先在某個空間裡安裝了外掛，主程式仍會在 **Installed -> Plugins** 直接載入啟用，或可在該空間解除安裝一次後改由主程式重新安裝）。
 - **Git、GitHub CLI (`gh`) 與 CodeRabbit CLI 會跨空間共用嗎？為什麼在 Windows Antigravity 2.0 裡 `gh auth status`（`The token in keyring is invalid`）或 WebSocket CLI（`403 WebSocket upgrades are not allowed`）可能會失敗？**  
