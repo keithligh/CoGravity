@@ -45,12 +45,12 @@
 
 ## Built for Heavy Antigravity 2.0 Vibe Coders
 
-If you build software in **Google Antigravity 2.0's Agent Mode** all day across separate paid subscriptions you personally own, or keep a personal Google account cleanly separated from an authorized work or client Google Workspace account, you want each account and project running side-by-side on the **same Windows machine** without constant sign-outs or cross-contaminated workspaces.
+If you build software in **Google Antigravity 2.0's Agent Mode** all day and max out a single top-tier paid subscription across parallel projects, buying a second full-price subscription (or keeping a personal Google account separated from an authorized work or client Google Workspace account) means you want each account and project running side-by-side on the **same Windows machine** instead of putting a second physical PC on your desk or juggling Remote Desktop VMs.
 
-You should not have to sign out and lose momentum, wrestle with terminal flags, run sketchy local API proxies, or risk overwriting your main Antigravity 2.0 account.
+In the agentic coding era, CLIs are for AI agents while humans deserve a clean native Windows GUI: you should not have to sign out and lose momentum, wrestle with terminal flags, run sketchy local API proxies, or risk overwriting your main Antigravity 2.0 account.
 
 > [!IMPORTANT]
-> **100% Account Isolation, Zero Account Pooling:** CoGravity does **not** do account pooling, quota merging, token rotation, or API proxying. This project is the exact opposite: **strict account isolation**. There is nothing about account pooling in CoGravity. Every Space simply launches its own independent, unmodified official `Antigravity.exe` window tied to one separate Google account and its own separate projects, just like separate Chrome Browser Profiles.
+> **100% Account Isolation, Zero Account Pooling (`$0` Subscription Savings):** CoGravity does **not** do account pooling, quota merging, token rotation, or API proxying. This project is the exact opposite: **strict account isolation**. Account isolation saves **`$0`** on subscriptions because every Space requires its own separately authorized, full-price account, solving a *"one PC on your desk instead of two physical PCs"* workspace problem rather than bypassing pricing or rate limits. Every Space simply launches its own independent, unmodified official `Antigravity.exe` window tied to one separate Google account and its own separate projects, just like separate Chrome Browser Profiles.
 
 **CoGravity handles every Windows detail automatically under the hood and gets out of your way:**
 
