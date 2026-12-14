@@ -58,7 +58,7 @@
 | | 開箱即用的核心體驗 |
 | :--- | :--- |
 | **一鍵建立平行空間** | 3 秒鐘即可為每個 Google 帳號建立專屬**空間**。每個空間各自擁有獨立的 Google 登入、對話紀錄與 Antigravity 2.0 專案側邊欄，同時讓您的**主程式 Antigravity 2.0** 維持 100% 原封不動。 |
-| **彩色徽章捷徑（背景 `0 MB` 記憶體）** | 每個空間會在您的桌面（完整支援 OneDrive 備份桌面）與開始功能表 (`Win + S`) 建立專屬色標的 `Antigravity (<Name>).lnk` 圖示。雙擊即可直接開啟對應帳號並立即結束啟動器，完全不需要背景常駐程式。 |
+| **彩色徽章捷徑（背景 `0 MB` 記憶體）** | 每個空間透過原生 Win32 COM（零 `powershell.exe` 子行程）在您的桌面（完整支援 OneDrive 備份桌面）與開始功能表 (`Win + S`) 建立專屬色標的 `Antigravity (<Name>).lnk` 圖示。雙擊即可直接開啟對應帳號並立即結束啟動器，完全不需要背景常駐程式。 |
 | **安心透明與重複額度提醒** | CoGravity 會在頂部以唯讀方式顯示未被更動的**主程式 Antigravity 2.0** 帳號，自動偵測每個空間登入的 Google 電子郵件，若兩個空間誤登同一帳號會立即提醒，並提供一鍵**切換帳號**而不必刪除空間。 |
 | **安全共用技能、外掛與預設設定** | 勾選單一選項即可透過防誤刪 NTFS 目錄連結安全共用主程式已安裝的 Antigravity 2.0 技能、外掛、Sidecar 與 `node_modules`，並以淨化後的白名單複製權限與模型預設（`Turbo`、沙盒開關、慣用模型，自動剝離遠端控制與帳單金鑰），同時維持登入與對話 100% 隔離。 |
 | **真正零殘留可攜模式（Portable Mode）** | 將 `CoGravity-Portable\` 解壓縮至任何 NTFS 磁碟機（本機硬碟、第二顆 SSD 或 NTFS 格式隨身碟）即可直接執行 `CoGravity.exe`。設定檔 (`spaces.json`)、獨立 `Spaces\` 與 WebView2 快取全數留在該資料夾內，就算日後搬移或重新命名資料夾也會自動重新對齊 `Spaces\` 路徑。 |
@@ -215,13 +215,13 @@ flowchart LR
 | :--- | :--- |
 | **Windows 認證管理員衝突 (`gemini:antigravity`)** | 隔離 `USERPROFILE` / `HOME` 並注入 `SSH_CONNECTION`，且於啟動時更新 `-keyring-unavailable` 快取標記（`jetski-standalone-keyring-unavailable`、`antigravity-keyring-unavailable`、`jetski-cli-keyring-unavailable`），讓 `compositeTokenStorage` 將 OAuth 權杖私密存於各空間內，同時絕不設定 `WSL_INTEROP=1`，確保原生 Windows 工具不會誤判為 WSL。 |
 | **Agent 終端機開發工具 (`npm`、`git`、`cargo`、瀏覽器)** | 完整保留真實 Windows `APPDATA`、`LOCALAPPDATA` 與 `PATH`，讓 Antigravity 2.0 Agent 終端機中的所有 CLI 工具、SDK 快取與瀏覽器運作體驗與主程式完全一致。 |
-| **OneDrive 重新導向的桌面與文件資料夾** | 透過 `SHGetKnownFolderPath`（`directories::UserDirs`）解析真實 Windows 已知資料夾（`FOLDERID_Desktop`、`Documents`、`Downloads`），即使開啟 OneDrive 備份也能確保桌面捷徑與資料夾連結正常運作。 |
-| **Windows 檔案總管 `IconCache.db` 舊圖示快取** | 以純 Rust（零外部影像套件）將反鋸齒空間彩色徽章直接合成至 `resources\app.asar.unpacked\icon.ico` 的 32-bpp BGRA DIB 圖幀，並輸出為 `<space>\space-<theme>.ico`，切換色調後檔案總管立即更新徽章。 |
-| **安全共用技能、外掛、Sidecar 與權限預設** | 透過防誤刪 NTFS 目錄連結掛載 `.gemini/antigravity/skills`、`.gemini/config/{plugins,skills,sidecars,node_modules}`、`.gemini/skills` 與 `.agents/skills`，以白名單淨化複製 `.gemini/config/config.json`（`permissionPreset`、`enableTerminalSandbox`、`autoExecutionPolicy`、模型偏好；明確剔除 `remoteControlEnabled`、`remoteControlHostname`、`globalPermissionGrants`、`useAiCredits` 與各空間專屬 `mcp` 變數），並在維持主程式嚴格唯讀的前提下，跨主程式與共用空間自動彙整並補齊市集外掛與技能 `installedFrom` 紀錄（同時自動清理已移除外掛與技能的殘留紀錄，並保留內建外掛開關）。 |
+| **原生 Win32 COM 捷徑與 OneDrive 桌面支援** | 透過 `SHGetKnownFolderPath`（`directories::UserDirs`）解析真實 Windows 已知資料夾（`FOLDERID_Desktop`、`Documents`、`Downloads`），正規化捷徑檔名中的 Unicode 空白，並以原生 Win32 COM（`IShellLinkW` + `IPersistFile`）寫入 `.lnk` 檔案，完全不呼叫 `powershell.exe` 子行程，在 OneDrive 備份桌面與企業 PowerShell 受限語言模式／AppLocker 環境下皆可穩定執行。 |
+| **Windows 檔案總管 `IconCache.db` 舊圖示快取** | 以純 Rust（零外部影像套件）將反鋸齒空間彩色徽章直接合成至 `resources\app.asar.unpacked\icon.ico` 的 32-bpp BGRA DIB 圖幀，並以原子寫入輸出 `<space>\space-<theme>.ico` 後才清除舊圖示，切換色調後檔案總管立即更新徽章。 |
+| **安全共用技能、外掛、Sidecar 與權限預設** | 透過防誤刪 NTFS 目錄連結掛載 `.gemini/antigravity/skills`、`.gemini/config/{plugins,skills,sidecars,node_modules}`、`.gemini/skills` 與 `.agents/skills`，以白名單淨化複製 `.gemini/config/config.json`（`permissionPreset`、`enableTerminalSandbox`、`autoExecutionPolicy`、模型偏好；明確剔除 `remoteControlEnabled`、`remoteControlHostname`、`globalPermissionGrants`、`useAiCredits` 與各空間專屬 `mcp` 變數），並在維持主程式嚴格唯讀的前提下，跨主程式與共用空間自動彙整並補齊市集外掛與技能 `installedFrom` 紀錄（目標目錄無法讀取時自動 Fail-Closed、於解除安裝或關閉共用時自動清理殘留的共用紀錄，同時保留內建外掛開關與空間本機安裝項目）。 |
 | **防誤刪 NTFS 目錄連結解除機制** | 刪除空間時會先明確解除所有受管 NTFS 目錄連結（`Desktop`、`Documents`、`Downloads` 與共用技能／外掛資料夾）*之後*才移除空間目錄，絕不會誤刪本機真實檔案。 |
 | **乾淨結束與官方更新後自動修復** | 次要空間預設寫入 `runInBackground: "false"`，關閉視窗即可乾淨結束對應的 `language_server.exe` 並抑制衝突的背景自動更新重啟；每次啟動也會比對 `Antigravity.exe` 版本指紋，於 Google 更新 Antigravity 2.0 後自動清理過期崩潰鎖定檔與暫存快取。 |
-| **精準帳號與權杖過期偵測** | 嚴格唯讀解析 `app_storage.json`、`google_accounts.json` 與 Go `StoredToken` JSON（`id_token_email` 搭配 `refresh_token` 感知檢查），避免在具有自動刷新 `refresh_token` 時誤報「請重新登入」。 |
-| **防損毀原子寫入設定檔** | 寫入 `spaces.json`、`config.json` 與 `app_storage.json` 時皆採用同目錄 `.tmp` + `sync_data()` + 原子置換，即使突然斷電或當機也不會損毀設定檔。 |
+| **低負擔帳號偵測與過期檢查** | 嚴格唯讀解析 `app_storage.json`、`google_accounts.json` 與 Go `StoredToken` JSON（`id_token_email` 搭配 `refresh_token` 感知檢查），透過有上限的 `(len, mtime)` 中繼資料快取（含無刷新權杖 JWT 過期 TTL）與視窗隱藏／最小化時自動暫停的介面輪詢降低常態系統開銷。 |
+| **跨行程鎖定與防損毀原子寫入** | 透過獨占式 Win32 OS 檔案鎖（`spaces.json.lock` 上的 `LockFileEx`）序列化介面操作與無介面 `--launch` 捷徑對 `spaces.json` 的並發修改，並以同目錄 `.tmp` + `sync_data()` + 原子置換寫入 `spaces.json`、`config.json`、`app_storage.json`、`GEMINI.md` 與 `space-<theme>.ico`，即使斷電或當機也不會損毀資料。 |
 | **真正零殘留、可任意搬移的可攜模式** | 當 `CoGravity.exe` 同目錄存在 `portable.flag` 時，搬移或改名資料夾後會自動重新定位 `Spaces\`，並透過 Tauri v2 單一視窗 API `WebviewWindowBuilder::data_directory(<portable>\WebView2)` 隔離瀏覽器資料，完全不碰 `%LOCALAPPDATA%\dev.cogravity.app`，也不會向啟動的 `Antigravity.exe` 子行程外洩全域 `WEBVIEW2_USER_DATA_FOLDER`。 |
 
 ### 空間的實際磁碟目錄結構
@@ -263,18 +263,21 @@ flowchart LR
 
 ## 在 Windows 本機編譯
 
-前置需求：[Rust](https://rustup.rs/)（MSVC 工具鏈）與 [Node.js 20+](https://nodejs.org/)。
+前置需求：[Rust](https://rustup.rs/)（MSVC 工具鏈）與 [Node.js 22+](https://nodejs.org/)。
 
 ```powershell
-# 1. 執行核心 Rust 單元測試
-cargo test -p cogravity-core
+# 1. 執行整個工作區 Rust 單元測試（cogravity-core + cogravity-app）
+cargo test --workspace
 
-# 2. 檢查整個工作區零 Clippy 警告
+# 2. 檢查整個工作區零 Clippy 與 Rustdoc 警告
 cargo clippy --workspace --all-targets -- -D warnings
+$env:RUSTDOCFLAGS = "-D warnings"
+cargo doc --no-deps --workspace
 
-# 3. 安裝前端相依套件並編譯 CoGravity.exe 與 Windows 安裝檔
+# 3. 安裝前端相依套件、執行跨端契約測試並編譯 CoGravity.exe 與 Windows 安裝檔
 Set-Location crates\cogravity-app
-npm install
+npm ci
+npm test
 npx tauri build
 ```
 

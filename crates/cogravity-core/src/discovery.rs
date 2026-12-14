@@ -1,7 +1,8 @@
 //! Locates Google Antigravity 2.0 (`Antigravity.exe`) and fingerprints updates.
 //!
-//! Strictly targets the standalone Antigravity 2.0 desktop app (never falling back
-//! to legacy IDE installations) and computes a lightweight binary/version fingerprint
+//! Strictly targets the standalone Antigravity 2.0 desktop app (`validate_antigravity_exe_path`
+//! enforces a regular file named `Antigravity.exe` and rejects self-execution, never falling
+//! back to legacy IDE installations) and computes a lightweight binary/version fingerprint
 //! so CoGravity can silently auto-heal stale caches when Google updates Antigravity 2.0.
 
 use std::env;

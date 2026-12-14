@@ -16,14 +16,23 @@ CoGravity is intentionally focused and simple:
 CoGravity/
 ├── Cargo.toml                         # Rust workspace manifest & release LTO profile
 ├── crates/
-│   ├── cogravity-core/                # Pure-Rust Windows isolation, account, ICO, shortcut & process engine
+│   ├── cogravity-core/src/            # Pure-Rust Windows engine (config LockFileEx, COM shortcuts, ICO, account cache, process)
+│   │   └── isolation/                 # Modular NTFS reparse-safe fs_win.rs, marketplace.rs provenance sync & tests.rs
 │   └── cogravity-app/                 # React 19 + TypeScript UI & Tauri v2 desktop/headless shell
+│       ├── src-tauri/src/             # Tauri IPC commands (lib.rs) & structured 24-variant CommandError contract (error.rs)
+│       ├── src/                       # Modular UI (App.tsx, types/constants/errors/icons/i18n, components/ & modals/)
+│       └── tests/contracts.test.ts    # Zero-dependency Node TypeScript cross-stack SSOT & error parity tests
 ├── docs/
 │   └── SYSTEM_KNOWLEDGE.md            # Empirical Windows & Antigravity 2.0 Hidden Truths
-└── .github/workflows/release.yml      # Windows x64 CI build, test, Clippy & Release pipeline
+├── extras/windows-github-bridge/      # Optional Windows Antigravity plugin for GitHub API over local proxy
+├── SECURITY.md                        # Privacy, credential isolation, Win32 COM & CI verification policy
+├── TERMS_AND_DISCLAIMER.txt           # Canonical ASCII Terms & MIT License bundled into installers and Portable ZIP
+└── .github/workflows/release.yml      # Commit-SHA-pinned Windows x64 CI build, test, Clippy, Rustdoc & Release pipeline
 ```
 
 ## Local Verification Checklist (Windows)
+
+Prerequisites: **Windows 10/11 x64**, [Rust stable](https://rustup.rs/) (MSVC toolchain), and [Node.js 22+](https://nodejs.org/) (required for native TypeScript stripping in `npm test`).
 
 Before opening a pull request, please verify all checks pass cleanly on Windows:
 
@@ -50,6 +59,7 @@ If your change affects Windows Portable Mode, also test launching the built bina
 
 ## Pull Request Tips
 
-- Keep PRs small, focused, and backed by unit tests in `cogravity-core` whenever touching path, isolation, account, icon, or shortcut logic.
-- Update [README.md](README.md) or [docs/SYSTEM_KNOWLEDGE.md](docs/SYSTEM_KNOWLEDGE.md) in the same PR if user-facing behavior or Antigravity 2.0 platform invariants change.
+- Keep PRs small, focused, and backed by unit tests in `cogravity-core` / `cogravity-app` whenever touching path, locking, isolation, account, icon, shortcut, or IPC error logic.
+- Keep cross-stack invariants green in `crates/cogravity-app/tests/contracts.test.ts` (manifest lockstep, 24-variant Rust `CommandErrorCode` <-> TypeScript `ALL_COMMAND_ERROR_CODES` parity, theme/URL/sanitizer parity, CSS selector usage, and zero em/en-dashes).
+- Update [README.md](README.md) (along with its translations [README.zh-TW.md](README.zh-TW.md) and [README.zh-CN.md](README.zh-CN.md)), [SECURITY.md](SECURITY.md), or [docs/SYSTEM_KNOWLEDGE.md](docs/SYSTEM_KNOWLEDGE.md) in the same PR if user-facing behavior or Antigravity 2.0 platform invariants change.
 - Never commit personal `.gemini` tokens, `spaces.json` files, or hard-coded user paths.

@@ -1,9 +1,11 @@
-//! Persistent Space registry (`spaces.json`) and Windows Portable Mode resolution.
+//! Persistent Space registry (`spaces.json`), cross-process locking, and Portable Mode resolution.
 //!
 //! Stores settings in `%APPDATA%\CoGravity\spaces.json` when installed, or beside
 //! `CoGravity.exe` whenever `portable.flag` or an adjacent `spaces.json` is present.
-//! In Portable Mode, `resolve_portable_spaces_root` automatically re-anchors `Spaces\`
-//! whenever the portable folder is moved, renamed, or copied across drives.
+//! Serializes concurrent read-modify-write transactions via [`with_locked_settings_mut`]
+//! (combining an in-process `Mutex` with an exclusive Win32 `LockFileEx` lock on
+//! `spaces.json.lock`). In Portable Mode, `resolve_portable_spaces_root` automatically
+//! re-anchors `Spaces\` whenever the portable folder is moved, renamed, or copied across drives.
 
 use std::env;
 use std::fs::{self, File, OpenOptions};

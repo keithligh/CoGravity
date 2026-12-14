@@ -5,8 +5,9 @@
 //! their Primary Antigravity 2.0 installation or running a background tray daemon.
 //!
 //! Shared low-level helpers here provide canonical Windows path normalization
-//! (`normalize_path_key`), crash-safe atomic JSON replacement (`atomic_write_str`),
-//! and console-free Windows child process execution (`hidden_command`).
+//! (`normalize_path_key`), crash-safe atomic file replacement (`atomic_write_bytes`
+//! and `atomic_write_str`), and console-free Windows child process execution
+//! (`hidden_command`).
 
 pub mod account;
 pub mod config;

@@ -4,8 +4,9 @@
 //! `StoredToken` JSON files under `.gemini/`) strictly read-only to surface which
 //! Google email is signed into each Space (as well as the user's untouched Primary
 //! Antigravity 2.0 installation) so CoGravity can warn about duplicate quota usage.
-//! Uses a bounded `(len, mtime)` metadata fingerprint cache to avoid re-reading and
-//! re-parsing unchanged files on steady-state dashboard polls.
+//! Uses a bounded `(len, mtime)` metadata fingerprint cache (with an automatic
+//! unrefreshable JWT/RFC3339 expiry TTL) to avoid re-reading and re-parsing
+//! unchanged files on steady-state dashboard polls.
 //! Never sends network requests, decrypts OS keyrings, or transmits tokens.
 
 use std::collections::HashMap;

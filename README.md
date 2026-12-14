@@ -57,7 +57,7 @@ In the agentic coding era, CLIs are for AI agents while humans deserve a clean n
 | | What You Get Out of the Box |
 | :--- | :--- |
 | **One-Click Parallel Spaces** | Create a dedicated **Space** for each Google account in 3 seconds. Every Space has its own Google login, chat history, and independent Projects sidebar inside Antigravity 2.0, while your **Primary Antigravity 2.0** installation stays 100% untouched. |
-| **Color-Badged Shortcuts (`0 MB` Idle RAM)** | Each Space creates a distinct color-badged `Antigravity (<Name>).lnk` icon on your Desktop (including OneDrive-backed Desktops) and Start Menu (`Win + S`). Double-clicking launches that account directly and exits the launcher immediately, with zero tray daemon required. |
+| **Color-Badged Shortcuts (`0 MB` Idle RAM)** | Each Space writes a distinct color-badged `Antigravity (<Name>).lnk` icon natively via Win32 COM (zero `powershell.exe` child processes) on your Desktop (including OneDrive-backed Desktops) and Start Menu (`Win + S`). Double-clicking launches that account directly and exits the launcher immediately, with zero tray daemon required. |
 | **Peace of Mind & Duplicate-Quota Guard** | CoGravity displays your untouched **Primary Antigravity 2.0** account read-only at the top, detects each Space's signed-in Google email automatically, warns immediately if two Spaces share the same Google account quota, and gives you 1-click **Switch Account** without deleting your Space. |
 | **Safe Skills, Plugins & Presets Sharing** | One checkbox safely links your installed Antigravity 2.0 skills, plugins, sidecars, and `node_modules` and seeds a sanitized copy of your permission & model presets (`Turbo`, sandbox toggle, preferred models, stripping remote-control and billing keys) while logins and chats remain 100% isolated. |
 | **True Zero-Footprint Portable Mode** | Extract `CoGravity-Portable\` onto any NTFS drive (local drive, second SSD, or NTFS-formatted USB drive) and run `CoGravity.exe`. Settings (`spaces.json`), isolated `Spaces\`, and WebView2 cache stay strictly inside that folder, automatically re-anchoring `Spaces\` if you ever move or rename the folder. |
@@ -205,13 +205,13 @@ flowchart LR
 | :--- | :--- |
 | **Windows Credential Manager Collisions (`gemini:antigravity`)** | Isolates `USERPROFILE` / `HOME` with `SSH_CONNECTION` and refreshes `-keyring-unavailable` cache markers (`jetski-standalone-keyring-unavailable`, `antigravity-keyring-unavailable`, `jetski-cli-keyring-unavailable`) on launch so `compositeTokenStorage` stores OAuth tokens privately inside each Space without setting `WSL_INTEROP=1`, keeping native Windows tools unaffected. |
 | **Agent Terminal Tooling (`npm`, `git`, `cargo`, Browsers)** | Keeps real Windows `APPDATA`, `LOCALAPPDATA`, and `PATH` intact so every CLI tool, SDK cache, and browser inside your Antigravity 2.0 agent terminals works identically to your Primary install. |
-| **OneDrive-Redirected Desktop & Documents** | Resolves real Windows Known Folders (`FOLDERID_Desktop`, `Documents`, `Downloads`) via `SHGetKnownFolderPath` (`directories::UserDirs`), ensuring Desktop shortcuts and folder links work reliably even with OneDrive Backup enabled. |
-| **Windows Explorer `IconCache.db` Stale Icons** | Composites an anti-aliased Space color badge directly onto the 32-bpp BGRA DIB frames unpacked in `resources\app.asar.unpacked\icon.ico` in pure Rust (zero external image crates) and writes `<space>\space-<theme>.ico` so Windows Explorer updates shortcut badges immediately when you change tints. |
-| **Safe Skills, Plugins, Sidecars & Preset Sync** | Links `.gemini/antigravity/skills`, `.gemini/config/{plugins,skills,sidecars,node_modules}`, `.gemini/skills`, and `.agents/skills` via deletion-safe NTFS junctions, seeds an allowlisted, sanitized `.gemini/config/config.json` (`permissionPreset`, `enableTerminalSandbox`, `autoExecutionPolicy`, orchestrator models; stripping `remoteControlEnabled`, `remoteControlHostname`, `globalPermissionGrants`, `useAiCredits`, and per-Space `mcp` variables), and pools/backfills Marketplace `installedFrom` catalog receipts across Primary and shared Spaces (cleaning up uninstalled receipts while preserving built-in toggles and keeping Primary strictly read-only). |
+| **Native Win32 COM Shortcuts & OneDrive Desktops** | Resolves real Windows Known Folders (`FOLDERID_Desktop`, `Documents`, `Downloads`) via `SHGetKnownFolderPath` (`directories::UserDirs`), normalizes Unicode whitespace in shortcut labels, and writes `.lnk` files natively via Win32 COM (`IShellLinkW` + `IPersistFile`) with zero `powershell.exe` child processes, working reliably on OneDrive-backed Desktops and enterprise hosts under PowerShell Constrained Language Mode or AppLocker. |
+| **Windows Explorer `IconCache.db` Stale Icons** | Composites an anti-aliased Space color badge directly onto the 32-bpp BGRA DIB frames unpacked in `resources\app.asar.unpacked\icon.ico` in pure Rust (zero external image crates) and atomically writes `<space>\space-<theme>.ico` before removing stale icons so Windows Explorer updates shortcut badges immediately when you change tints. |
+| **Safe Skills, Plugins, Sidecars & Preset Sync** | Links `.gemini/antigravity/skills`, `.gemini/config/{plugins,skills,sidecars,node_modules}`, `.gemini/skills`, and `.agents/skills` via deletion-safe NTFS junctions, seeds an allowlisted, sanitized `.gemini/config/config.json` (`permissionPreset`, `enableTerminalSandbox`, `autoExecutionPolicy`, orchestrator models; stripping `remoteControlEnabled`, `remoteControlHostname`, `globalPermissionGrants`, `useAiCredits`, and per-Space `mcp` variables), and pools/backfills Marketplace `installedFrom` catalog receipts across Primary and shared Spaces (failing closed if a shared target directory is unreadable, pruning orphaned pooled receipts when uninstalled or when sharing is toggled off, preserving built-in toggles and Space-local installs, and keeping Primary strictly read-only). |
 | **Deletion-Safe NTFS Junction Unlinking** | Deleting a Space explicitly unlinks every managed NTFS junction (`Desktop`, `Documents`, `Downloads`, and shared skill/plugin folders) *before* removing the Space directory, so host files can never be deleted. |
 | **Clean Exit & Silent Update Auto-Healing** | Defaults secondary Spaces to `runInBackground: "false"` so closing a Space window cleanly exits its `language_server.exe`, suppresses conflicting secondary auto-update restarts, and fingerprints `Antigravity.exe` on every launch to clear stale crash locks and temporary caches whenever Google updates Antigravity 2.0. |
-| **Accurate Account & Token Expiry Detection** | Inspects `app_storage.json`, `google_accounts.json`, and Go `StoredToken` JSON (`id_token_email` + `refresh_token`-aware expiry) strictly read-only, avoiding false "Sign in again" warnings when an auto-refreshing `refresh_token` is present. |
-| **Crash-Safe Atomic Config Writes** | Writes `spaces.json`, `config.json`, and `app_storage.json` via sibling `.tmp` + `sync_data()` + atomic replace so sudden power loss or crashes never corrupt settings. |
+| **Low-Overhead Account & Expiry Detection** | Inspects `app_storage.json`, `google_accounts.json`, and Go `StoredToken` JSON (`id_token_email` + `refresh_token`-aware expiry) strictly read-only through a bounded `(len, mtime)` metadata cache (with unrefreshable JWT expiry TTL) alongside visibility-gated UI polling that pauses while CoGravity is hidden or minimized. |
+| **Cross-Process Locked & Crash-Safe Atomic Writes** | Serializes every `spaces.json` mutation across concurrent GUI actions and headless `--launch` shortcuts using an exclusive Win32 OS file lock (`LockFileEx` on `spaces.json.lock`), and writes `spaces.json`, `config.json`, `app_storage.json`, `GEMINI.md`, and `space-<theme>.ico` via sibling `.tmp` + `sync_data()` + atomic replace so crashes or power loss never corrupt state. |
 | **True Zero-Footprint Relocate-Safe Portable Mode** | When `portable.flag` sits beside `CoGravity.exe`, automatically re-anchors `Spaces\` across folder moves/renames and binds Tauri v2's per-window `WebviewWindowBuilder::data_directory(<portable>\WebView2)`, keeping `%LOCALAPPDATA%\dev.cogravity.app` completely untouched and avoiding process-wide `WEBVIEW2_USER_DATA_FOLDER` leakage into launched `Antigravity.exe` child processes. |
 
 ### Exact Disk Layout of a Space
@@ -252,18 +252,21 @@ Every Space lives transparently in `%USERPROFILE%\.cogravity\spaces\<space-id>\`
 
 ## Build Locally on Windows
 
-Prerequisites: [Rust](https://rustup.rs/) (MSVC toolchain) and [Node.js 20+](https://nodejs.org/).
+Prerequisites: [Rust](https://rustup.rs/) (MSVC toolchain) and [Node.js 22+](https://nodejs.org/).
 
 ```powershell
-# 1. Run core Rust unit tests
-cargo test -p cogravity-core
+# 1. Run full workspace Rust unit tests (cogravity-core + cogravity-app)
+cargo test --workspace
 
-# 2. Verify zero Clippy warnings across the workspace
+# 2. Verify zero Clippy and Rustdoc warnings across the workspace
 cargo clippy --workspace --all-targets -- -D warnings
+$env:RUSTDOCFLAGS = "-D warnings"
+cargo doc --no-deps --workspace
 
-# 3. Install UI dependencies and build CoGravity.exe + Windows installers
+# 3. Install frontend dependencies, run cross-stack contract tests, and build installers
 Set-Location crates\cogravity-app
-npm install
+npm ci
+npm test
 npx tauri build
 ```
 
