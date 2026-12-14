@@ -10,6 +10,7 @@ use std::collections::{HashMap, HashSet};
 use std::env;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -36,12 +37,22 @@ pub struct ProcessScanSnapshot {
     pub main_running: bool,
 }
 
-fn split_windows_drive(path: &Path) -> (String, String) {
+static PROCESS_SCANNER: OnceLock<Mutex<System>> = OnceLock::new();
+
+fn with_process_scanner<R>(refresh_kind: ProcessRefreshKind, f: impl FnOnce(&System) -> R) -> R {
+    let lock = PROCESS_SCANNER.get_or_init(|| Mutex::new(System::new()));
+    let mut sys = lock.lock().unwrap_or_else(|e| e.into_inner());
+    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, refresh_kind);
+    f(&sys)
+}
+
+fn split_windows_drive(path: &Path) -> Option<(String, String)> {
     let normalized = crate::strip_verbatim_and_normalize_slashes(path);
-    if normalized.len() >= 2 && normalized.as_bytes()[1] == b':' {
-        (normalized[..2].to_string(), normalized[2..].to_string())
+    let bytes = normalized.as_bytes();
+    if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+        Some((normalized[..2].to_string(), normalized[2..].to_string()))
     } else {
-        ("C:".to_string(), normalized)
+        None
     }
 }
 
@@ -183,12 +194,10 @@ pub fn scan_antigravity_processes(
         BaseDirs::new().map(|b| normalize_path_key(&b.config_dir().join("Antigravity")));
     let target_exe_key = antigravity_exe.map(normalize_path_key);
 
-    let mut sys = System::new();
     let refresh_kind = ProcessRefreshKind::nothing()
         .with_memory()
         .with_cmd(UpdateKind::OnlyIfNotSet)
         .with_exe(UpdateKind::OnlyIfNotSet);
-    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, refresh_kind);
 
     let mut children_by_parent: HashMap<u32, Vec<u32>> = HashMap::new();
     let mut parent_by_pid: HashMap<u32, u32> = HashMap::new();
@@ -197,46 +206,48 @@ pub fn scan_antigravity_processes(
     let mut subprocess_pids: HashSet<u32> = HashSet::new();
     let mut antigravity_candidates: Vec<(u32, Option<String>)> = Vec::new();
 
-    for (pid, proc_) in sys.processes() {
-        let pid_u32 = pid.as_u32();
-        mem_by_pid.insert(pid_u32, proc_.memory());
-        if let Some(parent) = proc_.parent() {
-            let parent_u32 = parent.as_u32();
-            parent_by_pid.insert(pid_u32, parent_u32);
-            children_by_parent
-                .entry(parent_u32)
-                .or_default()
-                .push(pid_u32);
-        }
+    with_process_scanner(refresh_kind, |sys| {
+        for (pid, proc_) in sys.processes() {
+            let pid_u32 = pid.as_u32();
+            mem_by_pid.insert(pid_u32, proc_.memory());
+            if let Some(parent) = proc_.parent() {
+                let parent_u32 = parent.as_u32();
+                parent_by_pid.insert(pid_u32, parent_u32);
+                children_by_parent
+                    .entry(parent_u32)
+                    .or_default()
+                    .push(pid_u32);
+            }
 
-        let cmd = proc_.cmd();
-        let data_key = extract_user_data_dir_key(cmd);
-        if let Some(ref key) = data_key {
-            if let Some(space_id) = key_to_space_id.get(key) {
-                if is_pid_active(pid_u32) {
-                    if cmd_has_chromium_subprocess_type(cmd) {
-                        subprocess_pids.insert(pid_u32);
+            let cmd = proc_.cmd();
+            let data_key = extract_user_data_dir_key(cmd);
+            if let Some(ref key) = data_key {
+                if let Some(space_id) = key_to_space_id.get(key) {
+                    if is_pid_active(pid_u32) {
+                        if cmd_has_chromium_subprocess_type(cmd) {
+                            subprocess_pids.insert(pid_u32);
+                        }
+                        matched_by_space
+                            .entry(space_id.clone())
+                            .or_default()
+                            .insert(pid_u32);
                     }
-                    matched_by_space
-                        .entry(space_id.clone())
-                        .or_default()
-                        .insert(pid_u32);
                 }
             }
-        }
 
-        let matches_exe = target_exe_key.as_ref().is_some_and(|expected| {
-            proc_
-                .exe()
-                .is_some_and(|actual| normalize_path_key(actual) == *expected)
-        }) || proc_
-            .name()
-            .to_string_lossy()
-            .eq_ignore_ascii_case("Antigravity.exe");
-        if matches_exe && is_pid_active(pid_u32) {
-            antigravity_candidates.push((pid_u32, data_key));
+            let matches_exe = target_exe_key.as_ref().is_some_and(|expected| {
+                proc_
+                    .exe()
+                    .is_some_and(|actual| normalize_path_key(actual) == *expected)
+            }) || proc_
+                .name()
+                .to_string_lossy()
+                .eq_ignore_ascii_case("Antigravity.exe");
+            if matches_exe && is_pid_active(pid_u32) {
+                antigravity_candidates.push((pid_u32, data_key));
+            }
         }
-    }
+    });
 
     let mut result = HashMap::new();
     let mut all_space_tree_pids: HashSet<u32> = HashSet::new();
@@ -310,7 +321,7 @@ pub fn launch_space_detached(
         .spaces
         .iter()
         .position(|s| s.id == space_id)
-        .ok_or_else(|| CoGravityError::InvalidSpace(format!("Space '{space_id}' was not found.")))?;
+        .ok_or_else(|| CoGravityError::SpaceNotFound(space_id.to_string()))?;
 
     let antigravity_exe = resolve_antigravity_exe(settings.antigravity_exe.as_deref())?;
     let current_fp = antigravity_fingerprint(&antigravity_exe);
@@ -322,27 +333,38 @@ pub fn launch_space_detached(
         false,
     )?;
 
+    let live_full_shortcut = crate::shortcut::has_space_shortcut(&settings.spaces[space_idx].name);
+    let any_shortcut = crate::shortcut::has_any_space_shortcut(&settings.spaces[space_idx].name);
+
     if fp_updated {
         settings.spaces[space_idx].last_healed_fingerprint = current_fp;
-        let _ = save_settings(settings);
+        settings.spaces[space_idx].has_desktop_shortcut = live_full_shortcut;
+        save_settings(settings)?;
     }
 
-    if settings.spaces[space_idx].has_desktop_shortcut {
+    if settings.spaces[space_idx].has_desktop_shortcut || any_shortcut {
         let theme = resolve_theme(&settings.spaces[space_idx].theme_id);
         let expected_icon = paths.root.join(format!("space-{}.ico", theme.id));
         if fp_updated || !expected_icon.is_file() {
-            let _ = generate_space_icon(&paths.root, &theme.id, &theme.badge_color, &antigravity_exe);
+            generate_space_icon(&paths.root, &theme.id, &theme.badge_color, &antigravity_exe)?;
         }
     }
-
-    let (drive, home_path) = split_windows_drive(&paths.home);
 
     let mut cmd = Command::new(&antigravity_exe);
     cmd.arg(format!("--user-data-dir={}", paths.user_data.display()))
         .env("USERPROFILE", &paths.home)
-        .env("HOME", &paths.home)
-        .env("HOMEDRIVE", drive)
-        .env("HOMEPATH", home_path)
+        .env("HOME", &paths.home);
+
+    if let Some((drive, home_path)) = split_windows_drive(&paths.home) {
+        cmd.env("HOMEDRIVE", drive).env("HOMEPATH", home_path);
+    } else {
+        // UNC portable share: unset HOMEDRIVE and set HOMEPATH to the full UNC path so
+        // `%HOMEDRIVE%%HOMEPATH%` expands cleanly to `\\server\share\...` instead of `C:\\server\...`.
+        cmd.env_remove("HOMEDRIVE")
+            .env("HOMEPATH", crate::strip_verbatim_and_normalize_slashes(&paths.home));
+    }
+
+    cmd
         // Forces Antigravity's auth helper to store tokens inside this Space's isolated .gemini dir
         // instead of colliding in Windows Credential Manager across parallel Google accounts.
         .env("SSH_CONNECTION", "127.0.0.1 50000 127.0.0.1 22")
@@ -622,29 +644,6 @@ fn terminate_pids_and_wait(targets: &HashMap<u32, u64>, timeout: Duration) -> bo
     saw_access_denied
 }
 
-#[cfg(windows)]
-fn collect_tree_for_root(root_pid: u32) -> HashMap<u32, u64> {
-    let mut sys = System::new();
-    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
-
-    let mut children_by_parent: HashMap<u32, Vec<u32>> = HashMap::new();
-    for (pid, proc_) in sys.processes() {
-        if let Some(parent) = proc_.parent() {
-            children_by_parent
-                .entry(parent.as_u32())
-                .or_default()
-                .push(pid.as_u32());
-        }
-    }
-    let mut tree = HashMap::new();
-    for pid in collect_descendants(root_pid, &children_by_parent) {
-        if let Some(creation) = active_process_creation_time(pid) {
-            tree.insert(pid, creation);
-        }
-    }
-    tree
-}
-
 /// Returns `(primary_user_data_pids, full_tree_and_helper_pids)` for a Space in one process scan,
 /// mapping each active PID to its Win32 creation `FILETIME` for recycle-safe identity verification.
 #[cfg(windows)]
@@ -654,36 +653,36 @@ fn collect_space_pids(spaces_root: &Path, space_id: &str) -> (HashMap<u32, u64>,
     let home_key = normalize_path_key(&paths.home);
     let self_pid = std::process::id();
 
-    let mut sys = System::new();
     let refresh_kind = ProcessRefreshKind::nothing().with_cmd(UpdateKind::OnlyIfNotSet);
-    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, refresh_kind);
 
     let mut children_by_parent: HashMap<u32, Vec<u32>> = HashMap::new();
     let mut primary_pids: HashMap<u32, u64> = HashMap::new();
     let mut helper_pids: HashMap<u32, u64> = HashMap::new();
 
-    for (pid, proc_) in sys.processes() {
-        let pid_u32 = pid.as_u32();
-        if let Some(parent) = proc_.parent() {
-            children_by_parent
-                .entry(parent.as_u32())
-                .or_default()
-                .push(pid_u32);
-        }
-        if pid_u32 == self_pid {
-            continue;
-        }
-        let cmd = proc_.cmd();
-        if extract_user_data_dir_key(cmd).as_deref() == Some(user_data_key.as_str()) {
-            if let Some(creation) = active_process_creation_time(pid_u32) {
-                primary_pids.insert(pid_u32, creation);
+    with_process_scanner(refresh_kind, |sys| {
+        for (pid, proc_) in sys.processes() {
+            let pid_u32 = pid.as_u32();
+            if let Some(parent) = proc_.parent() {
+                children_by_parent
+                    .entry(parent.as_u32())
+                    .or_default()
+                    .push(pid_u32);
             }
-        } else if cmd_references_space_sandbox(cmd, &user_data_key, &home_key) {
-            if let Some(creation) = active_process_creation_time(pid_u32) {
-                helper_pids.insert(pid_u32, creation);
+            if pid_u32 == self_pid {
+                continue;
+            }
+            let cmd = proc_.cmd();
+            if extract_user_data_dir_key(cmd).as_deref() == Some(user_data_key.as_str()) {
+                if let Some(creation) = active_process_creation_time(pid_u32) {
+                    primary_pids.insert(pid_u32, creation);
+                }
+            } else if cmd_references_space_sandbox(cmd, &user_data_key, &home_key) {
+                if let Some(creation) = active_process_creation_time(pid_u32) {
+                    helper_pids.insert(pid_u32, creation);
+                }
             }
         }
-    }
+    });
 
     let mut full_tree: HashMap<u32, u64> = HashMap::new();
     for &pid in primary_pids.keys() {
@@ -783,20 +782,12 @@ pub fn stop_space_by_id(spaces_root: &Path, space_id: &str) -> Result<(), CoGrav
         if !still_running.is_empty() {
             let mut pids: Vec<u32> = still_running.into_keys().collect();
             pids.sort_unstable();
-            let pid_list = pids
-                .iter()
-                .map(u32::to_string)
-                .collect::<Vec<_>>()
-                .join(", ");
-            return Err(CoGravityError::Process(if saw_access_denied {
-                format!(
-                    "Could not close Antigravity 2.0 (PID {pid_list}): Access denied. If that window was launched as Administrator, close it directly."
-                )
+            let survivor_pid = pids[0];
+            return Err(if saw_access_denied {
+                CoGravityError::StopAccessDenied { pid: survivor_pid }
             } else {
-                format!(
-                    "Could not close Antigravity 2.0 (PID {pid_list}): Process did not exit in time."
-                )
-            }));
+                CoGravityError::StopTimedOut { pid: survivor_pid }
+            });
         }
 
         Ok(())
@@ -805,69 +796,6 @@ pub fn stop_space_by_id(spaces_root: &Path, space_id: &str) -> Result<(), CoGrav
     #[cfg(not(windows))]
     {
         let _ = spaces_root;
-        Err(CoGravityError::Process(
-            "Stopping spaces is only supported on Windows.".to_string(),
-        ))
-    }
-}
-
-/// Requests a clean Electron shutdown first via Win32 `WM_CLOSE`, waiting up to 3.5 seconds
-/// when visible windows exist before escalating directly via Win32 `TerminateProcess` + wait.
-pub fn stop_space_gracefully(root_pid: u32) -> Result<(), CoGravityError> {
-    #[cfg(windows)]
-    {
-        let Some(root_creation) = active_process_creation_time(root_pid) else {
-            return Ok(());
-        };
-
-        let initial_tree = collect_tree_for_root(root_pid);
-        let posted = post_wm_close_to_pids(&initial_tree);
-        if posted > 0 {
-            let deadline = Instant::now() + Duration::from_millis(3500);
-            while Instant::now() < deadline {
-                if !is_same_active_process(root_pid, root_creation) {
-                    thread::sleep(Duration::from_millis(150));
-                    break;
-                }
-                thread::sleep(Duration::from_millis(100));
-            }
-        }
-
-        let mut survivors = if is_same_active_process(root_pid, root_creation) {
-            collect_tree_for_root(root_pid)
-        } else {
-            HashMap::new()
-        };
-        for (&pid, &creation) in &initial_tree {
-            if !survivors.contains_key(&pid) && is_same_active_process(pid, creation) {
-                survivors.insert(pid, creation);
-            }
-        }
-        let saw_access_denied = if !survivors.is_empty() {
-            terminate_pids_and_wait(&survivors, Duration::from_millis(2000))
-        } else {
-            false
-        };
-
-        if is_same_active_process(root_pid, root_creation) {
-            return Err(CoGravityError::Process(if saw_access_denied {
-                format!(
-                    "Could not close Antigravity 2.0 (PID {root_pid}): Access denied. If that window was launched as Administrator, close it directly."
-                )
-            } else {
-                format!(
-                    "Could not close Antigravity 2.0 (PID {root_pid}): Process did not exit in time."
-                )
-            }));
-        }
-        Ok(())
-    }
-
-    #[cfg(not(windows))]
-    {
-        if !is_pid_active(root_pid) {
-            return Ok(());
-        }
         Err(CoGravityError::Process(
             "Stopping spaces is only supported on Windows.".to_string(),
         ))
@@ -928,18 +856,17 @@ fn focus_window_for_pids(pids: &HashSet<u32>) -> bool {
 
 #[cfg(windows)]
 pub fn focus_process_window(root_pid: u32) -> bool {
-    let mut sys = System::new();
-    sys.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
-
     let mut children_by_parent: HashMap<u32, Vec<u32>> = HashMap::new();
-    for (pid, proc_) in sys.processes() {
-        if let Some(parent) = proc_.parent() {
-            children_by_parent
-                .entry(parent.as_u32())
-                .or_default()
-                .push(pid.as_u32());
+    with_process_scanner(ProcessRefreshKind::nothing(), |sys| {
+        for (pid, proc_) in sys.processes() {
+            if let Some(parent) = proc_.parent() {
+                children_by_parent
+                    .entry(parent.as_u32())
+                    .or_default()
+                    .push(pid.as_u32());
+            }
         }
-    }
+    });
     let pids = collect_descendants(root_pid, &children_by_parent);
     focus_window_for_pids(&pids)
 }
@@ -1055,8 +982,20 @@ mod tests {
         // Verify stop_space_by_id rejects traversal/invalid space IDs at entry.
         assert!(matches!(
             stop_space_by_id(Path::new(r"C:\Users\demo\.cogravity\spaces"), "../outside"),
-            Err(CoGravityError::InvalidSpace(_))
+            Err(CoGravityError::InvalidSpaceId(_))
         ));
+    }
+
+    #[test]
+    fn splits_drive_paths_and_returns_none_for_unc_shares() {
+        assert_eq!(
+            split_windows_drive(Path::new(r"D:\Portable\Spaces\acct-2\home")),
+            Some(("D:".to_string(), r"\Portable\Spaces\acct-2\home".to_string()))
+        );
+        assert_eq!(
+            split_windows_drive(Path::new(r"\\nas\share\CoGravity\Spaces\acct-2\home")),
+            None
+        );
     }
 
     #[test]
@@ -1076,17 +1015,32 @@ mod tests {
 
     #[cfg(windows)]
     #[test]
-    fn stop_space_gracefully_terminates_parent_and_child_tree_without_race_errors() {
+    fn stop_space_by_id_terminates_parent_and_child_tree_without_race_errors() {
         use std::io::Read;
 
-        let powershell = crate::resolve_windows_powershell_path()
-            .expect("resolve Windows System32 powershell.exe");
+        let spaces_root =
+            env::temp_dir().join(format!("cogravity_stop_space_{}", std::process::id()));
+        let space_id = "test-stop-space";
+        let paths = space_paths(&spaces_root, space_id);
+        let user_data_arg = format!(
+            "--user-data-dir={}",
+            crate::strip_verbatim_and_normalize_slashes(&paths.user_data)
+        );
+
+        let sys_root = env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_string());
+        let powershell = Path::new(&sys_root)
+            .join("System32")
+            .join("WindowsPowerShell")
+            .join("v1.0")
+            .join("powershell.exe");
+
         let mut parent = crate::hidden_command(&powershell)
             .args([
                 "-NoProfile",
                 "-NonInteractive",
                 "-Command",
-                "$c = Start-Process -FilePath 'cmd.exe' -ArgumentList '/C','ping -n 60 127.0.0.1 >nul' -WindowStyle Hidden -PassThru; Write-Output $c.Id; Start-Sleep -Seconds 60",
+                "$c = Start-Process -FilePath 'cmd.exe' -ArgumentList '/C','ping -n 60 127.0.0.1 >nul' -WindowStyle Hidden -PassThru; Write-Output $c.Id; Start-Sleep -Seconds 60; #",
+                &user_data_arg,
             ])
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
@@ -1117,7 +1071,7 @@ mod tests {
         assert!(is_pid_active(parent_pid), "parent must be active before stop");
         assert!(is_pid_active(child_pid), "child must be active before stop");
 
-        stop_space_gracefully(parent_pid).expect("stop parent+child tree cleanly");
+        stop_space_by_id(&spaces_root, space_id).expect("stop_space_by_id must stop parent+child tree");
         let _ = parent.wait();
 
         assert!(

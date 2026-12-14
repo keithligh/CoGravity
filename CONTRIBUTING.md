@@ -28,14 +28,15 @@ CoGravity/
 Before opening a pull request, please verify all checks pass cleanly on Windows:
 
 ```powershell
-# 1. Frontend TypeScript typecheck & production Vite bundle
+# 1. Frontend dependencies, cross-stack contract tests, TypeScript check & Vite bundle
 Set-Location crates\cogravity-app
-npm install
+npm ci
+npm test
 npm run build
 
-# 2. Core Rust unit tests
+# 2. Full workspace Rust unit tests (cogravity-core + cogravity-app)
 Set-Location ..\..
-cargo test -p cogravity-core
+cargo test --workspace
 
 # 3. Strict workspace Clippy (zero warnings allowed)
 cargo clippy --workspace --all-targets -- -D warnings

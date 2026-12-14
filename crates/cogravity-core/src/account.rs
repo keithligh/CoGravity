@@ -2,12 +2,16 @@
 //!
 //! Inspects local metadata (`app_storage.json`, `google_accounts.json`, and Go
 //! `StoredToken` JSON files under `.gemini/`) strictly read-only to surface which
-//! Google email is signed into each Space — as well as the user's untouched Primary
-//! Antigravity 2.0 installation — so CoGravity can warn about duplicate quota usage.
+//! Google email is signed into each Space (as well as the user's untouched Primary
+//! Antigravity 2.0 installation) so CoGravity can warn about duplicate quota usage.
+//! Uses a bounded `(len, mtime)` metadata fingerprint cache to avoid re-reading and
+//! re-parsing unchanged files on steady-state dashboard polls.
 //! Never sends network requests, decrypts OS keyrings, or transmits tokens.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use directories::{BaseDirs, UserDirs};
@@ -53,7 +57,9 @@ struct TokenInspection {
     email: Option<String>,
     signed_in: bool,
     valid_or_refreshable: bool,
+    has_refresh_token: bool,
     expired: bool,
+    next_expiry_epoch_s: Option<i64>,
 }
 
 fn decode_b64_char(b: u8) -> Option<u8> {
@@ -209,7 +215,7 @@ fn extract_email_from_jwt(raw: &str) -> Option<String> {
         .map(ToString::to_string)
 }
 
-fn inspect_token_payload(raw: &str) -> TokenInspection {
+fn inspect_token_payload_at(raw: &str, now: i64) -> TokenInspection {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return TokenInspection::default();
@@ -245,17 +251,20 @@ fn inspect_token_payload(raw: &str) -> TokenInspection {
             // only mark expired when no refresh_token is present and the access token/expiry lapsed.
             if has_refresh {
                 out.valid_or_refreshable = true;
+                out.has_refresh_token = true;
             } else if access_token.is_some() {
-                let now = now_epoch_secs();
                 let exp_opt = access_token
                     .and_then(extract_jwt_claims)
                     .and_then(|c| c.get("exp").and_then(Value::as_i64))
                     .or_else(|| non_empty_str(tok, "expiry").and_then(parse_rfc3339_epoch_secs));
                 if let Some(exp) = exp_opt {
-                    if exp > 0 && exp < now {
+                    if exp > 0 && exp <= now {
                         out.expired = true;
                     } else {
                         out.valid_or_refreshable = true;
+                        if exp > 0 {
+                            out.next_expiry_epoch_s = Some(exp);
+                        }
                     }
                 } else {
                     out.valid_or_refreshable = true;
@@ -282,10 +291,13 @@ fn inspect_token_payload(raw: &str) -> TokenInspection {
             out.email = Some(email.to_string());
         }
         if let Some(exp) = claims.get("exp").and_then(Value::as_i64) {
-            if exp > 0 && exp < now_epoch_secs() {
+            if exp > 0 && exp <= now {
                 out.expired = true;
             } else {
                 out.valid_or_refreshable = true;
+                if exp > 0 {
+                    out.next_expiry_epoch_s = Some(exp);
+                }
             }
         } else {
             out.valid_or_refreshable = true;
@@ -294,8 +306,48 @@ fn inspect_token_payload(raw: &str) -> TokenInspection {
     out
 }
 
-/// SSOT read-only account detector shared by isolated Spaces and the host Primary Antigravity 2.0 install.
-pub(crate) fn detect_account_from_dirs(user_data_dir: &Path, gemini_dir: &Path) -> DetectedAccount {
+type FileStamp = Option<(u64, u128)>;
+
+#[derive(Debug, Clone)]
+struct CachedAccount {
+    stamps: Vec<FileStamp>,
+    next_expiry_epoch_s: Option<i64>,
+    account: DetectedAccount,
+}
+
+static ACCOUNT_CACHE: OnceLock<Mutex<HashMap<(String, String), CachedAccount>>> = OnceLock::new();
+const MAX_ACCOUNT_CACHE_ENTRIES: usize = 64;
+
+fn stat_stamp(path: &Path) -> FileStamp {
+    let meta = fs::metadata(path).ok()?;
+    let mtime_ns = meta
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    Some((meta.len(), mtime_ns))
+}
+
+fn collect_account_stamps(user_data_dir: &Path, gemini_dir: &Path) -> Vec<FileStamp> {
+    let mut stamps = Vec::with_capacity(1 + 2 + 4 * OAUTH_TOKEN_FILES.len());
+    stamps.push(stat_stamp(&user_data_dir.join("app_storage.json")));
+    for dir in auth_metadata_dirs(gemini_dir) {
+        stamps.push(stat_stamp(&dir.join("google_accounts.json")));
+    }
+    for dir in oauth_token_dirs(gemini_dir) {
+        for filename in OAUTH_TOKEN_FILES {
+            stamps.push(stat_stamp(&dir.join(filename)));
+        }
+    }
+    stamps
+}
+
+fn compute_account_from_dirs_at(
+    user_data_dir: &Path,
+    gemini_dir: &Path,
+    now: i64,
+) -> (DetectedAccount, Option<i64>) {
     let mut info = DetectedAccount::default();
 
     // 1. Primary Antigravity 2.0 source: <user_data>/app_storage.json -> agy.onboarding.lastLoginUsername
@@ -328,13 +380,15 @@ pub(crate) fn detect_account_from_dirs(user_data_dir: &Path, gemini_dir: &Path) 
     // 3. Aggregate OAuth token files across all canonical `.gemini` token locations (read-only).
     // Never short-circuit on an empty `{}` or stale file if another token file holds an active session.
     let mut has_valid_or_refreshable = false;
+    let mut has_refresh_token = false;
     let mut saw_expired = false;
+    let mut earliest_future_exp: Option<i64> = None;
 
     for dir in oauth_token_dirs(gemini_dir) {
         for filename in OAUTH_TOKEN_FILES {
             let token_file = dir.join(filename);
             if let Ok(raw) = fs::read_to_string(&token_file) {
-                let inspected = inspect_token_payload(&raw);
+                let inspected = inspect_token_payload_at(&raw, now);
                 if inspected.signed_in {
                     info.signed_in = true;
                 }
@@ -346,15 +400,75 @@ pub(crate) fn detect_account_from_dirs(user_data_dir: &Path, gemini_dir: &Path) 
                 if inspected.valid_or_refreshable {
                     has_valid_or_refreshable = true;
                 }
+                if inspected.has_refresh_token {
+                    has_refresh_token = true;
+                }
                 if inspected.expired {
                     saw_expired = true;
+                }
+                if let Some(exp) = inspected.next_expiry_epoch_s {
+                    earliest_future_exp = Some(match earliest_future_exp {
+                        Some(current) => current.min(exp),
+                        None => exp,
+                    });
                 }
             }
         }
     }
 
     info.token_expired = saw_expired && !has_valid_or_refreshable;
-    info
+    let next_expiry = if has_refresh_token {
+        None
+    } else {
+        earliest_future_exp
+    };
+    (info, next_expiry)
+}
+
+fn detect_account_from_dirs_at(
+    user_data_dir: &Path,
+    gemini_dir: &Path,
+    now: i64,
+) -> DetectedAccount {
+    let key = (
+        crate::normalize_path_key(user_data_dir),
+        crate::normalize_path_key(gemini_dir),
+    );
+    let stamps = collect_account_stamps(user_data_dir, gemini_dir);
+    let cache = ACCOUNT_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    {
+        let guard = cache.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(entry) = guard.get(&key) {
+            let within_expiry = entry.next_expiry_epoch_s.is_none_or(|exp| now < exp);
+            if entry.stamps == stamps && within_expiry {
+                return entry.account.clone();
+            }
+        }
+    }
+
+    let (fresh, next_expiry_epoch_s) = compute_account_from_dirs_at(user_data_dir, gemini_dir, now);
+    {
+        let mut guard = cache.lock().unwrap_or_else(|e| e.into_inner());
+        if guard.len() >= MAX_ACCOUNT_CACHE_ENTRIES && !guard.contains_key(&key) {
+            guard.clear();
+        }
+        guard.insert(
+            key,
+            CachedAccount {
+                stamps,
+                next_expiry_epoch_s,
+                account: fresh.clone(),
+            },
+        );
+    }
+    fresh
+}
+
+/// SSOT read-only account detector shared by isolated Spaces and the host Primary Antigravity 2.0 install.
+/// Uses a bounded `(len, mtime)` metadata stamp cache (with unrefreshable JWT expiry TTL) so
+/// steady-state polls skip JSON reads when unchanged.
+pub(crate) fn detect_account_from_dirs(user_data_dir: &Path, gemini_dir: &Path) -> DetectedAccount {
+    detect_account_from_dirs_at(user_data_dir, gemini_dir, now_epoch_secs())
 }
 
 /// Detects the signed-in Google account email and token status for an isolated Antigravity 2.0 Space
@@ -490,6 +604,79 @@ mod tests {
         let from_storage = detect_space_account(&base);
         assert_eq!(from_storage.email.as_deref(), Some("primary@example.com"));
         assert!(from_storage.signed_in);
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn invalidates_account_cache_immediately_when_token_or_storage_changes() {
+        let base =
+            std::env::temp_dir().join(format!("cogravity_acct_cache_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let user_data = base.join("user-data");
+        let gemini = base.join("home").join(".gemini");
+        fs::create_dir_all(&user_data).expect("create user-data");
+        fs::create_dir_all(&gemini).expect("create .gemini");
+
+        let storage_file = user_data.join("app_storage.json");
+        fs::write(
+            &storage_file,
+            r#"{"agy.onboarding.lastLoginUsername":"first@example.com"}"#,
+        )
+        .expect("write first email");
+        let first = detect_space_account(&base);
+        assert_eq!(first.email.as_deref(), Some("first@example.com"));
+
+        // Second identical read hits cache cleanly.
+        let cached = detect_space_account(&base);
+        assert_eq!(cached, first);
+
+        // Changing byte length invalidates cache immediately even within the same filesystem mtime tick.
+        fs::write(
+            &storage_file,
+            r#"{"agy.onboarding.lastLoginUsername":"second-longer@example.com"}"#,
+        )
+        .expect("write second email");
+        let updated = detect_space_account(&base);
+        assert_eq!(updated.email.as_deref(), Some("second-longer@example.com"));
+
+        // Deleting the file invalidates cache back to unsigned state.
+        fs::remove_file(&storage_file).expect("remove app_storage");
+        let cleared = detect_space_account(&base);
+        assert_eq!(cleared.email, None);
+        assert!(!cleared.signed_in);
+
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn bypasses_account_cache_when_unrefreshable_jwt_expiry_lapses_without_file_change() {
+        let base =
+            std::env::temp_dir().join(format!("cogravity_acct_exp_ttl_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let user_data = base.join("user-data");
+        let gemini = base.join("home").join(".gemini");
+        fs::create_dir_all(&user_data).expect("create user-data");
+        fs::create_dir_all(&gemini).expect("create .gemini");
+
+        // Payload: {"email":"vibe@example.com","exp":1000}
+        fs::write(
+            gemini.join("jetski-standalone-oauth-token"),
+            "eyJhbGciOiJub25lIn0.eyJlbWFpbCI6InZpYmVAZXhhbXBsZS5jb20iLCJleHAiOjEwMDB9.sig",
+        )
+        .expect("write jwt");
+
+        let before = detect_account_from_dirs_at(&user_data, &gemini, 900);
+        assert!(before.signed_in);
+        assert!(!before.token_expired);
+
+        let still_cached = detect_account_from_dirs_at(&user_data, &gemini, 999);
+        assert!(!still_cached.token_expired);
+
+        // Once clock reaches exp (1000), cache bypasses automatically without any file write.
+        let lapsed = detect_account_from_dirs_at(&user_data, &gemini, 1000);
+        assert!(lapsed.signed_in);
+        assert!(lapsed.token_expired);
 
         let _ = fs::remove_dir_all(&base);
     }

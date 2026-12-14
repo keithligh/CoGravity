@@ -1,6 +1,7 @@
 # Automated Windows x64 CI/CD pipeline for CoGravity:
-# - On pushes/PRs to `main`: verifies frontend build, Rust unit tests, strict Clippy,
-#   Tauri NSIS/MSI bundling, and Portable ZIP packaging as downloadable workflow artifacts.
+# - On pushes/PRs to `main`: verifies deterministic frontend deps, contract tests,
+#   production UI build, workspace Rust tests, strict Clippy, strict Rustdoc,
+#   Tauri NSIS/MSI bundling, and Portable ZIP packaging as workflow artifacts.
 # - On version tags (`v*`): publishes all three Windows x64 downloads to GitHub Releases.
 name: Build & Release CoGravity (Windows x64)
 
@@ -20,32 +21,41 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Checkout CoGravity
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: crates/cogravity-app/package-lock.json
 
       - name: Setup Rust stable
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: clippy
 
       - name: Cache Cargo & target
-        uses: swatinem/rust-cache@v2
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
 
-      - name: Install frontend dependencies & build UI
+      - name: Install frontend dependencies, run contract tests & build UI
         working-directory: crates/cogravity-app
         run: |
-          npm install
+          npm ci
+          npm test
           npm run build
 
-      - name: Run Rust unit tests
-        run: cargo test -p cogravity-core
+      - name: Run workspace Rust unit tests
+        run: cargo test --workspace
 
       - name: Run Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run Rustdoc check
+        shell: pwsh
+        run: |
+          $env:RUSTDOCFLAGS = "-D warnings"
+          cargo doc --no-deps --workspace
 
       # Build NSIS (-setup.exe) and MSI (.msi) installers plus release CoGravity.exe
       - name: Build CoGravity Tauri bundle
@@ -85,7 +95,7 @@ jobs:
           if ($assetCount -ne 3) { throw "Expected 3 staged Windows release assets, found $assetCount" }
 
       - name: Upload Windows artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: CoGravity-Windows-x64
           if-no-files-found: error
@@ -101,7 +111,7 @@ jobs:
       contents: write
     steps:
       - name: Download built Windows release assets
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: CoGravity-Windows-x64
           path: release-assets
@@ -119,9 +129,9 @@ jobs:
       # Publish Portable ZIP, NSIS setup installer, and MSI installer on `v*` tags
       # with a Vibe-Coder-friendly download guide above GitHub's generated changelog.
       - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
-          name: CoGravity ${{ github.ref_name }} — Parallel Account Spaces for Google Antigravity 2.0
+          name: CoGravity ${{ github.ref_name }} | Parallel Account Spaces for Google Antigravity 2.0
           generate_release_notes: true
           body: |
             ### Which File Should I Download? (Windows x64)
@@ -134,7 +144,7 @@ jobs:
 
             > **Windows SmartScreen Note:** CoGravity is free, open-source MIT software without a paid commercial EV signing certificate. If Windows Defender SmartScreen shows *"Windows protected your PC"* on first launch, click **More info** -> **Run anyway**.
 
-            > **Terms of Use, Fair Use & Legal Disclaimer ("AS IS"):** Installing or running CoGravity requires reviewing and accepting the built-in Terms of Use, Fair Use Policy, Risk Disclosure, and Legal Disclaimer (`TERMS_AND_DISCLAIMER.txt`). CoGravity is strictly for legitimate, authorized single-user accounts; abuse (such as free-tier quota farming or multi-user account sharing) is **strictly forbidden**. Provided **"AS IS"** without warranty under the MIT License — authors and maintainers are not responsible or liable for how anyone uses this software or for any account actions or damages. Independent project; not affiliated with Google LLC.
+            > **Terms of Use, Fair Use & Legal Disclaimer ("AS IS"):** Installing or running CoGravity requires reviewing and accepting the built-in Terms of Use, Fair Use Policy, Risk Disclosure, and Legal Disclaimer (`TERMS_AND_DISCLAIMER.txt`). CoGravity is strictly for legitimate, authorized single-user accounts; abuse (such as free-tier quota farming or multi-user account sharing) is **strictly forbidden**. Provided **"AS IS"** without warranty under the MIT License; authors and maintainers are not responsible or liable for how anyone uses this software or for any account actions or damages. Independent project; not affiliated with Google LLC.
 
             ---
           files: release-assets/*

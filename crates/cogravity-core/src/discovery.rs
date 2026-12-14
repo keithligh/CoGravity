@@ -11,22 +11,42 @@ use std::time::UNIX_EPOCH;
 
 use crate::CoGravityError;
 
-/// Discovers Google Antigravity 2.0 (`Antigravity.exe`) strictly — never falls back to legacy IDE.
-pub fn resolve_antigravity_exe(custom_path: Option<&Path>) -> Result<PathBuf, CoGravityError> {
-    if let Some(path) = custom_path {
-        if path.is_file() {
-            return Ok(path.to_path_buf());
-        }
+fn validate_antigravity_exe_path(path: &Path) -> Result<PathBuf, CoGravityError> {
+    if !path.is_file() {
         return Err(CoGravityError::AntigravityNotFound(format!(
             "Selected Antigravity 2.0 executable does not exist: {}",
             path.display()
         )));
     }
+    let is_expected_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .is_some_and(|n| n.eq_ignore_ascii_case("Antigravity.exe"));
+    if !is_expected_name {
+        return Err(CoGravityError::InvalidAntigravityExecutable(
+            path.display().to_string(),
+        ));
+    }
+    if let Ok(self_exe) = env::current_exe() {
+        if crate::normalize_path_key(&self_exe) == crate::normalize_path_key(path) {
+            return Err(CoGravityError::InvalidAntigravityExecutable(
+                "Antigravity.exe path cannot point to CoGravity.exe.".to_string(),
+            ));
+        }
+    }
+    Ok(path.to_path_buf())
+}
+
+/// Discovers Google Antigravity 2.0 (`Antigravity.exe`) strictly (never falls back to legacy IDE).
+pub fn resolve_antigravity_exe(custom_path: Option<&Path>) -> Result<PathBuf, CoGravityError> {
+    if let Some(path) = custom_path {
+        return validate_antigravity_exe_path(path);
+    }
 
     if let Ok(env_bin) = env::var("ANTIGRAVITY_BIN") {
         let candidate = PathBuf::from(env_bin.trim());
-        if candidate.is_file() {
-            return Ok(candidate);
+        if let Ok(valid) = validate_antigravity_exe_path(&candidate) {
+            return Ok(valid);
         }
     }
 
@@ -102,6 +122,13 @@ mod tests {
 
         let fp = antigravity_fingerprint(&fake_exe).expect("fingerprint");
         assert!(fp.starts_with("44.9.1:12:"));
+
+        let bogus_exe = base.join("calc.exe");
+        fs::write(&bogus_exe, b"not-antigravity").expect("write bogus exe");
+        assert!(matches!(
+            resolve_antigravity_exe(Some(&bogus_exe)),
+            Err(CoGravityError::InvalidAntigravityExecutable(_))
+        ));
 
         let _ = fs::remove_dir_all(&base);
     }

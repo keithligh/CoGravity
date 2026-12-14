@@ -8,22 +8,34 @@
 //!   in Portable Mode so `%LOCALAPPDATA%\dev.cogravity.app` stays untouched and child
 //!   processes never inherit `WEBVIEW2_USER_DATA_FOLDER`.
 
+mod error;
+
 use std::path::PathBuf;
 
 use cogravity_core::{
     accept_current_terms, all_themes, create_space_shortcuts, detect_main_account,
     detect_space_account, focus_process_window, focus_space_window, generate_space_icon,
-    has_accepted_current_terms,
-    has_space_shortcut, launch_space_detached, load_settings, normalize_ui_language,
-    open_creator_linkedin_url, open_directory_in_explorer, open_official_github_url, portable_dir,
-    record_headless_launch_error, remove_space, remove_space_sandbox, remove_space_shortcuts,
-    repair_stopped_space, reset_space_account as core_reset_space_account, resolve_antigravity_exe,
-    resolve_theme, save_settings, scan_antigravity_processes, scan_running_spaces, space_paths,
-    stop_space_by_id, sync_stopped_space_shared_skills, take_headless_launch_error,
-    terminate_orphan_space_helpers, update_space, validate_space_id, AppSettings, DetectedAccount,
-    LiveSpaceMetrics, SpaceConfig, SpaceThemePreset, CURRENT_TERMS_VERSION,
+    has_accepted_current_terms, has_any_space_shortcut, has_space_shortcut, launch_space_detached,
+    load_settings, normalize_ui_language, open_creator_linkedin_url, open_directory_in_explorer,
+    open_official_github_url, portable_dir, record_headless_launch_error, remove_space,
+    remove_space_sandbox, remove_space_shortcuts, repair_stopped_space,
+    reset_space_account as core_reset_space_account, resolve_antigravity_exe, resolve_theme,
+    save_settings, scan_antigravity_processes, scan_running_spaces, space_paths, stop_space_by_id,
+    sync_stopped_space_shared_skills, take_headless_launch_error, terminate_orphan_space_helpers,
+    update_space, validate_space_id, validate_space_update, with_locked_settings_mut, AppSettings,
+    DetectedAccount, LiveSpaceMetrics, SpaceConfig, SpaceThemePreset, CREATOR_LINKEDIN_URL,
+    CURRENT_TERMS_VERSION, OFFICIAL_GITHUB_REPO_URL,
 };
 use serde::{Deserialize, Serialize};
+
+use crate::error::{CommandError, CommandErrorCode};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+enum DuplicateAccountOwner {
+    Primary,
+    Space { id: String, name: String },
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -49,18 +61,15 @@ struct SpaceView {
     ram_mb: Option<u64>,
     process_count: Option<usize>,
     account: DetectedAccount,
-    duplicate_account_of: Option<String>,
+    duplicate_account: Option<DuplicateAccountOwner>,
     sandbox_path: String,
 }
 
-const TERMS_REQUIRED_ERR: &str =
-    "Please review and accept the CoGravity Terms of Use & Legal Disclaimer before creating or launching Spaces.";
-
-fn ensure_terms_accepted(settings: &AppSettings) -> Result<(), String> {
+fn ensure_terms_accepted(settings: &AppSettings) -> Result<(), CommandError> {
     if has_accepted_current_terms(settings) {
         Ok(())
     } else {
-        Err(TERMS_REQUIRED_ERR.to_string())
+        Err(CommandError::terms_required())
     }
 }
 
@@ -72,13 +81,15 @@ struct DashboardState {
     ui_language: String,
     terms_accepted: bool,
     terms_version: u32,
+    creator_linkedin_url: String,
+    official_github_url: String,
     antigravity_found: bool,
     antigravity_path: Option<String>,
     spaces_root: String,
     main_account: MainAccountView,
     themes: Vec<SpaceThemePreset>,
     spaces: Vec<SpaceView>,
-    last_launch_error: Option<String>,
+    last_launch_error: Option<CommandError>,
 }
 
 #[derive(Deserialize)]
@@ -101,11 +112,14 @@ struct UpdateSpaceInput {
     create_shortcut: bool,
 }
 
-fn resolve_duplicate_label(
+/// Symmetrically resolves whether `space_id`'s signed-in email collides with Primary Antigravity 2.0
+/// or any other configured Space, returning a typed `DuplicateAccountOwner` immune to name collisions.
+fn resolve_duplicate_owner(
+    space_id: &str,
     email: Option<&str>,
     main_email: Option<&str>,
-    seen_space_emails: &[(String, String)],
-) -> Option<String> {
+    all_space_accounts: &[(String, String, Option<String>)],
+) -> Option<DuplicateAccountOwner> {
     let needle = email?.trim();
     if needle.is_empty() {
         return None;
@@ -114,12 +128,23 @@ fn resolve_duplicate_label(
         .map(str::trim)
         .is_some_and(|primary| !primary.is_empty() && primary.eq_ignore_ascii_case(needle))
     {
-        return Some("Primary Antigravity 2.0".to_string());
+        return Some(DuplicateAccountOwner::Primary);
     }
-    seen_space_emails
+    all_space_accounts
         .iter()
-        .find(|(seen_email, _)| seen_email.eq_ignore_ascii_case(needle))
-        .map(|(_, seen_name)| seen_name.clone())
+        .find_map(|(other_id, other_name, other_email)| {
+            if other_id == space_id {
+                return None;
+            }
+            other_email
+                .as_deref()
+                .map(str::trim)
+                .filter(|e| !e.is_empty() && e.eq_ignore_ascii_case(needle))
+                .map(|_| DuplicateAccountOwner::Space {
+                    id: other_id.clone(),
+                    name: other_name.clone(),
+                })
+        })
 }
 
 fn build_space_view_with_account(
@@ -127,7 +152,7 @@ fn build_space_view_with_account(
     space: &SpaceConfig,
     live: Option<LiveSpaceMetrics>,
     account: DetectedAccount,
-    duplicate_account_of: Option<String>,
+    duplicate_account: Option<DuplicateAccountOwner>,
 ) -> SpaceView {
     let theme = resolve_theme(&space.theme_id);
     let paths = space_paths(&settings.spaces_root, &space.id);
@@ -147,9 +172,21 @@ fn build_space_view_with_account(
         ram_mb: live.map(|m| m.ram_mb),
         process_count: live.map(|m| m.process_count),
         account,
-        duplicate_account_of,
+        duplicate_account,
         sandbox_path: paths.root.to_string_lossy().to_string(),
     }
+}
+
+fn collect_space_accounts(settings: &AppSettings) -> Vec<(String, String, DetectedAccount)> {
+    settings
+        .spaces
+        .iter()
+        .map(|space| {
+            let paths = space_paths(&settings.spaces_root, &space.id);
+            let account = detect_space_account(&paths.root);
+            (space.id.clone(), space.name.clone(), account)
+        })
+        .collect()
 }
 
 fn build_single_space_view(
@@ -158,21 +195,25 @@ fn build_single_space_view(
     live: Option<LiveSpaceMetrics>,
 ) -> SpaceView {
     let main_email = detect_main_account().email;
-    let mut prior_emails: Vec<(String, String)> = Vec::new();
-    for other in &settings.spaces {
-        if other.id == space.id {
-            break;
-        }
-        let other_paths = space_paths(&settings.spaces_root, &other.id);
-        let other_acct = detect_space_account(&other_paths.root);
-        if let Some(email) = other_acct.email.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            prior_emails.push((email.to_string(), other.name.clone()));
-        }
-    }
-
-    let paths = space_paths(&settings.spaces_root, &space.id);
-    let account = detect_space_account(&paths.root);
-    let dup = resolve_duplicate_label(account.email.as_deref(), main_email.as_deref(), &prior_emails);
+    let detected = collect_space_accounts(settings);
+    let email_index: Vec<(String, String, Option<String>)> = detected
+        .iter()
+        .map(|(id, name, acct)| (id.clone(), name.clone(), acct.email.clone()))
+        .collect();
+    let account = detected
+        .into_iter()
+        .find(|(id, _, _)| id == &space.id)
+        .map(|(_, _, acct)| acct)
+        .unwrap_or_else(|| {
+            let paths = space_paths(&settings.spaces_root, &space.id);
+            detect_space_account(&paths.root)
+        });
+    let dup = resolve_duplicate_owner(
+        &space.id,
+        account.email.as_deref(),
+        main_email.as_deref(),
+        &email_index,
+    );
     build_space_view_with_account(settings, space, live, account, dup)
 }
 
@@ -183,19 +224,20 @@ fn build_dashboard_state(settings: &AppSettings) -> DashboardState {
     let main_detected = detect_main_account();
     let main_email = main_detected.email.clone();
 
-    let mut seen_space_emails: Vec<(String, String)> = Vec::new();
+    let detected = collect_space_accounts(settings);
+    let email_index: Vec<(String, String, Option<String>)> = detected
+        .iter()
+        .map(|(id, name, acct)| (id.clone(), name.clone(), acct.email.clone()))
+        .collect();
+
     let mut spaces = Vec::with_capacity(settings.spaces.len());
-
-    for space in &settings.spaces {
-        let paths = space_paths(&settings.spaces_root, &space.id);
-        let account = detect_space_account(&paths.root);
-        let dup =
-            resolve_duplicate_label(account.email.as_deref(), main_email.as_deref(), &seen_space_emails);
-
-        if let Some(email) = account.email.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            seen_space_emails.push((email.to_string(), space.name.clone()));
-        }
-
+    for (space, (_, _, account)) in settings.spaces.iter().zip(detected) {
+        let dup = resolve_duplicate_owner(
+            &space.id,
+            account.email.as_deref(),
+            main_email.as_deref(),
+            &email_index,
+        );
         let live = scan.spaces.get(&space.id).copied();
         spaces.push(build_space_view_with_account(settings, space, live, account, dup));
     }
@@ -206,6 +248,8 @@ fn build_dashboard_state(settings: &AppSettings) -> DashboardState {
         ui_language: normalize_ui_language(&settings.ui_language).to_string(),
         terms_accepted: has_accepted_current_terms(settings),
         terms_version: CURRENT_TERMS_VERSION,
+        creator_linkedin_url: CREATOR_LINKEDIN_URL.to_string(),
+        official_github_url: OFFICIAL_GITHUB_REPO_URL.to_string(),
         antigravity_found: resolved_exe.is_some(),
         antigravity_path: resolved_exe.map(|p| p.to_string_lossy().to_string()),
         spaces_root: settings.spaces_root.to_string_lossy().to_string(),
@@ -216,7 +260,7 @@ fn build_dashboard_state(settings: &AppSettings) -> DashboardState {
         },
         themes: all_themes(),
         spaces,
-        last_launch_error: take_headless_launch_error(),
+        last_launch_error: take_headless_launch_error().map(CommandError::decode_from_headless_file),
     }
 }
 
@@ -224,16 +268,19 @@ fn sync_shortcut_for_space(
     settings: &AppSettings,
     space: &SpaceConfig,
     enabled: bool,
-) -> Result<bool, String> {
+) -> Result<bool, CommandError> {
     if !enabled {
         remove_space_shortcuts(&space.name);
         return Ok(false);
     }
 
-    let cogravity_exe = std::env::current_exe()
-        .map_err(|e| format!("Could not resolve CoGravity executable path: {e}"))?;
-    let antigravity_exe = resolve_antigravity_exe(settings.antigravity_exe.as_deref())
-        .map_err(|e| e.to_string())?;
+    let cogravity_exe = std::env::current_exe().map_err(|e| {
+        CommandError::simple(
+            CommandErrorCode::ShortcutFailed,
+            format!("Could not resolve CoGravity executable path: {e}"),
+        )
+    })?;
+    let antigravity_exe = resolve_antigravity_exe(settings.antigravity_exe.as_deref())?;
     let paths = space_paths(&settings.spaces_root, &space.id);
     let theme = resolve_theme(&space.theme_id);
     let custom_ico = generate_space_icon(
@@ -241,364 +288,428 @@ fn sync_shortcut_for_space(
         &theme.id,
         &theme.badge_color,
         &antigravity_exe,
-    )
-    .ok();
+    )?;
 
     create_space_shortcuts(
         &space.id,
         &space.name,
         &cogravity_exe,
         &antigravity_exe,
-        custom_ico.as_deref(),
-    )
-    .map_err(|e| e.to_string())?;
+        Some(custom_ico.as_path()),
+    )?;
     Ok(true)
 }
 
-async fn run_blocking<T, F>(task: F) -> Result<T, String>
+async fn run_blocking<T, F>(task: F) -> Result<T, CommandError>
 where
     T: Send + 'static,
-    F: FnOnce() -> Result<T, String> + Send + 'static,
+    F: FnOnce() -> Result<T, CommandError> + Send + 'static,
 {
     tauri::async_runtime::spawn_blocking(task)
         .await
-        .map_err(|e| format!("Background task error: {e}"))?
+        .map_err(|e| {
+            CommandError::simple(
+                CommandErrorCode::TaskJoinFailed,
+                format!("Background task error: {e}"),
+            )
+        })?
 }
 
 #[tauri::command]
-async fn get_dashboard_state() -> Result<DashboardState, String> {
+async fn get_dashboard_state() -> Result<DashboardState, CommandError> {
     run_blocking(|| {
-        let settings = load_settings().map_err(|e| e.to_string())?;
+        let settings = load_settings()?;
         Ok(build_dashboard_state(&settings))
     })
     .await
 }
 
 #[tauri::command]
-async fn create_space(input: CreateSpaceInput) -> Result<SpaceView, String> {
+async fn create_space(input: CreateSpaceInput) -> Result<SpaceView, CommandError> {
     run_blocking(move || {
-        let mut settings = load_settings().map_err(|e| e.to_string())?;
-        ensure_terms_accepted(&settings)?;
-        // Validate Antigravity 2.0 binary before persisting if shortcut or immediate launch is requested.
-        if input.create_shortcut || input.launch_now {
-            resolve_antigravity_exe(settings.antigravity_exe.as_deref())
-                .map_err(|e| e.to_string())?;
-        }
+        with_locked_settings_mut::<SpaceView, CommandError, _>(|settings| {
+            ensure_terms_accepted(settings)?;
+            if input.create_shortcut || input.launch_now {
+                resolve_antigravity_exe(settings.antigravity_exe.as_deref())?;
+            }
 
-        let space = cogravity_core::create_space(
-            &mut settings,
-            input.name,
-            input.theme_id,
-            input.share_skills_and_plugins,
-            input.create_shortcut,
-        )
-        .map_err(|e| e.to_string())?;
+            let space = cogravity_core::create_space(
+                settings,
+                input.name,
+                input.theme_id,
+                input.share_skills_and_plugins,
+                input.create_shortcut,
+            )?;
 
-        if input.create_shortcut {
-            if let Err(err) = sync_shortcut_for_space(&settings, &space, true) {
-                if let Some(saved) = settings.spaces.iter_mut().find(|s| s.id == space.id) {
-                    saved.has_desktop_shortcut = false;
+            if input.create_shortcut {
+                if let Err(err) = sync_shortcut_for_space(settings, &space, true) {
+                    let actual_shortcut = has_space_shortcut(&space.name);
+                    if let Some(saved) = settings.spaces.iter_mut().find(|s| s.id == space.id) {
+                        saved.has_desktop_shortcut = actual_shortcut;
+                    }
+                    let detail = match save_settings(settings) {
+                        Ok(_) => err.detail,
+                        Err(save_err) => {
+                            format!("{} (rollback save also failed: {save_err})", err.detail)
+                        }
+                    };
+                    return Err(CommandError::partial_save(
+                        CommandErrorCode::CreatedButShortcutFailed,
+                        space.name,
+                        detail,
+                    ));
                 }
-                let _ = save_settings(&settings);
-                return Err(format!(
-                    "Space '{}' was created, but shortcut creation failed: {err}",
-                    space.name
+            }
+
+            if input.launch_now {
+                if let Err(err) = launch_space_detached(settings, &space.id) {
+                    return Err(CommandError::partial_save(
+                        CommandErrorCode::CreatedButLaunchFailed,
+                        space.name,
+                        err.to_string(),
+                    ));
+                }
+            }
+
+            let live = scan_running_spaces(&settings.spaces_root, &settings.spaces);
+            let view = build_single_space_view(settings, &space, live.get(&space.id).copied());
+            Ok((view, false))
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn update_space_config(input: UpdateSpaceInput) -> Result<SpaceView, CommandError> {
+    run_blocking(move || {
+        with_locked_settings_mut::<SpaceView, CommandError, _>(|settings| {
+            ensure_terms_accepted(settings)?;
+            if input.create_shortcut {
+                resolve_antigravity_exe(settings.antigravity_exe.as_deref())?;
+            }
+            let trimmed_name = validate_space_update(settings, &input.id, &input.name)?;
+
+            let live = scan_running_spaces(&settings.spaces_root, &settings.spaces);
+            if !live.contains_key(&input.id) {
+                sync_stopped_space_shared_skills(
+                    &settings.spaces_root,
+                    &input.id,
+                    input.share_skills_and_plugins,
+                )?;
+            }
+
+            let (previous_name, updated) = update_space(
+                settings,
+                &input.id,
+                trimmed_name,
+                input.theme_id,
+                input.share_skills_and_plugins,
+                input.create_shortcut,
+            )?;
+
+            let old_shortcut_file = cogravity_core::shortcut_file_name(&previous_name);
+            let new_shortcut_file = cogravity_core::shortcut_file_name(&updated.name);
+            let shortcut_renamed = !old_shortcut_file.eq_ignore_ascii_case(&new_shortcut_file);
+
+            let shortcut_res = sync_shortcut_for_space(settings, &updated, input.create_shortcut);
+            if shortcut_renamed && shortcut_res.is_ok() {
+                remove_space_shortcuts(&previous_name);
+            }
+            if let Err(err) = shortcut_res {
+                let actual_shortcut = has_space_shortcut(&updated.name);
+                if let Some(saved) = settings.spaces.iter_mut().find(|s| s.id == updated.id) {
+                    saved.has_desktop_shortcut = actual_shortcut;
+                }
+                let detail = match save_settings(settings) {
+                    Ok(_) => err.detail,
+                    Err(save_err) => {
+                        format!("{} (rollback save also failed: {save_err})", err.detail)
+                    }
+                };
+                return Err(CommandError::partial_save(
+                    CommandErrorCode::UpdatedButShortcutFailed,
+                    updated.name,
+                    detail,
                 ));
             }
-        }
 
-        if input.launch_now {
-            launch_space_detached(&mut settings, &space.id).map_err(|e| {
-                format!(
-                    "Space '{}' was created, but launching Antigravity 2.0 failed: {e}",
-                    space.name
-                )
-            })?;
-        }
-
-        let live = scan_running_spaces(&settings.spaces_root, &settings.spaces);
-        Ok(build_single_space_view(
-            &settings,
-            &space,
-            live.get(&space.id).copied(),
-        ))
+            let view = build_single_space_view(settings, &updated, live.get(&updated.id).copied());
+            Ok((view, false))
+        })
     })
     .await
 }
 
 #[tauri::command]
-async fn update_space_config(input: UpdateSpaceInput) -> Result<SpaceView, String> {
+async fn launch_space(id: String) -> Result<u32, CommandError> {
     run_blocking(move || {
-        let mut settings = load_settings().map_err(|e| e.to_string())?;
-        ensure_terms_accepted(&settings)?;
-        if input.create_shortcut {
-            resolve_antigravity_exe(settings.antigravity_exe.as_deref())
-                .map_err(|e| e.to_string())?;
-        }
-        let (previous_name, updated) = update_space(
-            &mut settings,
-            &input.id,
-            input.name,
-            input.theme_id,
-            input.share_skills_and_plugins,
-            input.create_shortcut,
-        )
-        .map_err(|e| e.to_string())?;
-
-        let live = scan_running_spaces(&settings.spaces_root, &settings.spaces);
-        if !live.contains_key(&updated.id) {
-            sync_stopped_space_shared_skills(
-                &settings.spaces_root,
-                &updated.id,
-                updated.share_skills_and_plugins,
-            )
-            .map_err(|e| e.to_string())?;
-        }
-
-        let old_shortcut_file = cogravity_core::shortcut_file_name(&previous_name);
-        let new_shortcut_file = cogravity_core::shortcut_file_name(&updated.name);
-        let shortcut_renamed = !old_shortcut_file.eq_ignore_ascii_case(&new_shortcut_file);
-
-        let shortcut_res = sync_shortcut_for_space(&settings, &updated, input.create_shortcut);
-        if shortcut_renamed {
-            remove_space_shortcuts(&previous_name);
-        }
-        if let Err(err) = shortcut_res {
-            let actual_shortcut = has_space_shortcut(&updated.name);
-            if let Some(saved) = settings.spaces.iter_mut().find(|s| s.id == updated.id) {
-                saved.has_desktop_shortcut = actual_shortcut;
-            }
-            let _ = save_settings(&settings);
-            return Err(format!(
-                "Space '{}' was updated, but shortcut sync failed: {err}",
-                updated.name
-            ));
-        }
-
-        Ok(build_single_space_view(
-            &settings,
-            &updated,
-            live.get(&updated.id).copied(),
-        ))
+        with_locked_settings_mut::<u32, CommandError, _>(|settings| {
+            ensure_terms_accepted(settings)?;
+            let pid = launch_space_detached(settings, &id)?;
+            Ok((pid, false))
+        })
     })
     .await
 }
 
 #[tauri::command]
-async fn launch_space(id: String) -> Result<u32, String> {
+async fn focus_space(id: String) -> Result<(), CommandError> {
     run_blocking(move || {
-        let mut settings = load_settings().map_err(|e| e.to_string())?;
-        ensure_terms_accepted(&settings)?;
-        launch_space_detached(&mut settings, &id).map_err(|e| e.to_string())
-    })
-    .await
-}
-
-#[tauri::command]
-async fn focus_space(id: String) -> Result<(), String> {
-    run_blocking(move || {
-        let settings = load_settings().map_err(|e| e.to_string())?;
+        let settings = load_settings()?;
         ensure_terms_accepted(&settings)?;
         let space = settings
             .spaces
             .iter()
             .find(|s| s.id == id)
-            .ok_or_else(|| format!("Space '{id}' was not found."))?;
+            .ok_or_else(|| CommandError::space_not_found(id.clone()))?;
         let live = scan_running_spaces(&settings.spaces_root, &settings.spaces);
-        let metrics = live
-            .get(&space.id)
-            .ok_or_else(|| "This Space is not currently running.".to_string())?;
+        let metrics = live.get(&space.id).ok_or_else(|| {
+            CommandError::simple(
+                CommandErrorCode::SpaceNotRunning,
+                "This Space is not currently running.",
+            )
+        })?;
         if focus_space_window(&settings.spaces_root, &space.id)
             || focus_process_window(metrics.root_pid)
         {
             Ok(())
         } else {
-            Err("Could not bring the Antigravity 2.0 window to the front.".to_string())
+            Err(CommandError::simple(
+                CommandErrorCode::WindowFocusFailed,
+                "Could not bring the Antigravity 2.0 window to the front.",
+            ))
         }
     })
     .await
 }
 
 #[tauri::command]
-async fn stop_space(id: String) -> Result<(), String> {
+async fn stop_space(id: String) -> Result<(), CommandError> {
     run_blocking(move || {
-        let settings = load_settings().map_err(|e| e.to_string())?;
+        let settings = load_settings()?;
         ensure_terms_accepted(&settings)?;
         let space = settings
             .spaces
             .iter()
             .find(|s| s.id == id)
-            .ok_or_else(|| format!("Space '{id}' was not found."))?;
-        stop_space_by_id(&settings.spaces_root, &space.id).map_err(|e| e.to_string())
-    })
-    .await
-}
-
-#[tauri::command]
-async fn toggle_space_shortcut(id: String, enabled: bool) -> Result<bool, String> {
-    run_blocking(move || {
-        let mut settings = load_settings().map_err(|e| e.to_string())?;
-        ensure_terms_accepted(&settings)?;
-        let space = settings
-            .spaces
-            .iter()
-            .find(|s| s.id == id)
-            .cloned()
-            .ok_or_else(|| format!("Space '{id}' was not found."))?;
-
-        let state = sync_shortcut_for_space(&settings, &space, enabled)?;
-        if let Some(target) = settings.spaces.iter_mut().find(|s| s.id == id) {
-            target.has_desktop_shortcut = state;
-        }
-        save_settings(&settings).map_err(|e| e.to_string())?;
-        Ok(state)
-    })
-    .await
-}
-
-#[tauri::command]
-async fn repair_space(id: String) -> Result<u64, String> {
-    run_blocking(move || {
-        let settings = load_settings().map_err(|e| e.to_string())?;
-        ensure_terms_accepted(&settings)?;
-        let space = settings
-            .spaces
-            .iter()
-            .find(|s| s.id == id)
-            .ok_or_else(|| format!("Space '{id}' was not found."))?;
-        let live = scan_running_spaces(&settings.spaces_root, &settings.spaces);
-        if live.contains_key(&space.id) {
-            return Err(
-                "Close this Space's Antigravity 2.0 window first before repairing.".to_string(),
-            );
-        }
-        terminate_orphan_space_helpers(&settings.spaces_root, &space.id);
-        repair_stopped_space(&settings.spaces_root, &space.id).map_err(|e| e.to_string())
-    })
-    .await
-}
-
-#[tauri::command]
-async fn reset_space_account(id: String) -> Result<SpaceView, String> {
-    run_blocking(move || {
-        let settings = load_settings().map_err(|e| e.to_string())?;
-        ensure_terms_accepted(&settings)?;
-        let live = scan_running_spaces(&settings.spaces_root, &settings.spaces);
-        if live.contains_key(&id) {
-            return Err(
-                "Close this Space's Antigravity 2.0 window first before switching its Google account."
-                    .to_string(),
-            );
-        }
-        let space = settings
-            .spaces
-            .iter()
-            .find(|s| s.id == id)
-            .cloned()
-            .ok_or_else(|| format!("Space '{id}' was not found."))?;
-
-        terminate_orphan_space_helpers(&settings.spaces_root, &space.id);
-        core_reset_space_account(&settings.spaces_root, &space.id).map_err(|e| e.to_string())?;
-        Ok(build_single_space_view(&settings, &space, None))
-    })
-    .await
-}
-
-#[tauri::command]
-async fn delete_space(id: String) -> Result<(), String> {
-    run_blocking(move || {
-        let mut settings = load_settings().map_err(|e| e.to_string())?;
-        ensure_terms_accepted(&settings)?;
-        let live = scan_running_spaces(&settings.spaces_root, &settings.spaces);
-        if live.contains_key(&id) {
-            return Err("Close this Space's Antigravity 2.0 window before deleting it.".to_string());
-        }
-        let space = settings
-            .spaces
-            .iter()
-            .find(|s| s.id == id)
-            .cloned()
-            .ok_or_else(|| format!("Space '{id}' was not found."))?;
-
-        remove_space_shortcuts(&space.name);
-        terminate_orphan_space_helpers(&settings.spaces_root, &space.id);
-        remove_space_sandbox(&settings.spaces_root, &space.id).map_err(|e| e.to_string())?;
-        remove_space(&mut settings, &space.id).map_err(|e| e.to_string())?;
+            .ok_or_else(|| CommandError::space_not_found(id.clone()))?;
+        stop_space_by_id(&settings.spaces_root, &space.id)?;
         Ok(())
     })
     .await
 }
 
 #[tauri::command]
-async fn set_antigravity_path(path: Option<String>) -> Result<DashboardState, String> {
+async fn toggle_space_shortcut(id: String, enabled: bool) -> Result<bool, CommandError> {
     run_blocking(move || {
-        let mut settings = load_settings().map_err(|e| e.to_string())?;
+        with_locked_settings_mut::<bool, CommandError, _>(|settings| {
+            ensure_terms_accepted(settings)?;
+            let space = settings
+                .spaces
+                .iter()
+                .find(|s| s.id == id)
+                .cloned()
+                .ok_or_else(|| CommandError::space_not_found(id.clone()))?;
+
+            let state = sync_shortcut_for_space(settings, &space, enabled)?;
+            if let Some(target) = settings.spaces.iter_mut().find(|s| s.id == id) {
+                target.has_desktop_shortcut = state;
+            }
+            Ok((state, true))
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn repair_space(id: String) -> Result<u64, CommandError> {
+    run_blocking(move || {
+        let settings = load_settings()?;
         ensure_terms_accepted(&settings)?;
-        let cleaned = path
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .map(PathBuf::from);
-        if let Some(ref custom) = cleaned {
-            resolve_antigravity_exe(Some(custom.as_path())).map_err(|e| e.to_string())?;
+        let space = settings
+            .spaces
+            .iter()
+            .find(|s| s.id == id)
+            .ok_or_else(|| CommandError::space_not_found(id.clone()))?;
+        let live = scan_running_spaces(&settings.spaces_root, &settings.spaces);
+        if live.contains_key(&space.id) {
+            return Err(CommandError::simple(
+                CommandErrorCode::SpaceRunningBeforeRepair,
+                "Close this Space's Antigravity 2.0 window first before repairing.",
+            ));
         }
-        settings.antigravity_exe = cleaned;
-        save_settings(&settings).map_err(|e| e.to_string())?;
-        Ok(build_dashboard_state(&settings))
+        terminate_orphan_space_helpers(&settings.spaces_root, &space.id);
+        let freed = repair_stopped_space(&settings.spaces_root, &space.id)?;
+        Ok(freed)
     })
     .await
 }
 
 #[tauri::command]
-async fn set_ui_language(language: String) -> Result<String, String> {
+async fn reset_space_account(id: String) -> Result<SpaceView, CommandError> {
     run_blocking(move || {
-        let mut settings = load_settings().map_err(|e| e.to_string())?;
-        let normalized = normalize_ui_language(&language).to_string();
-        settings.ui_language = normalized.clone();
-        save_settings(&settings).map_err(|e| e.to_string())?;
-        Ok(normalized)
+        let settings = load_settings()?;
+        ensure_terms_accepted(&settings)?;
+        let live = scan_running_spaces(&settings.spaces_root, &settings.spaces);
+        if live.contains_key(&id) {
+            return Err(CommandError::simple(
+                CommandErrorCode::SpaceRunningBeforeSwitchAccount,
+                "Close this Space's Antigravity 2.0 window first before switching its Google account.",
+            ));
+        }
+        let space = settings
+            .spaces
+            .iter()
+            .find(|s| s.id == id)
+            .cloned()
+            .ok_or_else(|| CommandError::space_not_found(id.clone()))?;
+
+        terminate_orphan_space_helpers(&settings.spaces_root, &space.id);
+        core_reset_space_account(&settings.spaces_root, &space.id)?;
+        Ok(build_single_space_view(&settings, &space, None))
     })
     .await
 }
 
 #[tauri::command]
-async fn accept_terms() -> Result<DashboardState, String> {
+async fn delete_space(id: String) -> Result<(), CommandError> {
+    run_blocking(move || {
+        with_locked_settings_mut::<(), CommandError, _>(|settings| {
+            ensure_terms_accepted(settings)?;
+            let live = scan_running_spaces(&settings.spaces_root, &settings.spaces);
+            if live.contains_key(&id) {
+                return Err(CommandError::simple(
+                    CommandErrorCode::SpaceRunningBeforeDelete,
+                    "Close this Space's Antigravity 2.0 window before deleting it.",
+                ));
+            }
+            let space = settings
+                .spaces
+                .iter()
+                .find(|s| s.id == id)
+                .cloned()
+                .ok_or_else(|| CommandError::space_not_found(id.clone()))?;
+
+            remove_space_shortcuts(&space.name);
+            terminate_orphan_space_helpers(&settings.spaces_root, &space.id);
+            remove_space_sandbox(&settings.spaces_root, &space.id)?;
+            remove_space(settings, &space.id)?;
+            Ok(((), false))
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn set_antigravity_path(path: Option<String>) -> Result<DashboardState, CommandError> {
+    run_blocking(move || {
+        with_locked_settings_mut::<DashboardState, CommandError, _>(|settings| {
+            ensure_terms_accepted(settings)?;
+            let cleaned = path
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+                .map(PathBuf::from);
+            if let Some(ref custom) = cleaned {
+                resolve_antigravity_exe(Some(custom.as_path()))?;
+            }
+            settings.antigravity_exe = cleaned;
+
+            // Refresh only Spaces that currently have live shortcuts on disk so user-deleted
+            // shortcuts are never resurrected by a drifted `has_desktop_shortcut` flag.
+            let mut first_shortcut_err: Option<(String, String)> = None;
+            if resolve_antigravity_exe(settings.antigravity_exe.as_deref()).is_ok() {
+                let spaces_snapshot = settings.spaces.clone();
+                for space in &spaces_snapshot {
+                    if has_any_space_shortcut(&space.name) {
+                        if let Err(err) = sync_shortcut_for_space(settings, space, true) {
+                            if first_shortcut_err.is_none() {
+                                first_shortcut_err = Some((space.name.clone(), err.detail));
+                            }
+                        }
+                    }
+                }
+            }
+
+            for space in &mut settings.spaces {
+                space.has_desktop_shortcut = has_space_shortcut(&space.name);
+            }
+            save_settings(settings)?;
+
+            if let Some((space_name, detail)) = first_shortcut_err {
+                return Err(CommandError::partial_save(
+                    CommandErrorCode::AntigravityPathSavedButShortcutFailed,
+                    space_name,
+                    detail,
+                ));
+            }
+
+            Ok((build_dashboard_state(settings), false))
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn set_ui_language(language: String) -> Result<String, CommandError> {
+    run_blocking(move || {
+        with_locked_settings_mut::<String, CommandError, _>(|settings| {
+            let normalized = normalize_ui_language(&language).to_string();
+            settings.ui_language = normalized.clone();
+            Ok((normalized, true))
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+async fn accept_terms() -> Result<DashboardState, CommandError> {
     run_blocking(|| {
-        let mut settings = load_settings().map_err(|e| e.to_string())?;
-        accept_current_terms(&mut settings).map_err(|e| e.to_string())?;
-        Ok(build_dashboard_state(&settings))
+        with_locked_settings_mut::<DashboardState, CommandError, _>(|settings| {
+            accept_current_terms(settings)?;
+            Ok((build_dashboard_state(settings), false))
+        })
     })
     .await
 }
 
 #[tauri::command]
-async fn open_creator_linkedin() -> Result<(), String> {
-    run_blocking(|| open_creator_linkedin_url().map_err(|e| e.to_string())).await
+async fn open_creator_linkedin() -> Result<(), CommandError> {
+    run_blocking(|| {
+        open_creator_linkedin_url()?;
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
-async fn open_official_github() -> Result<(), String> {
-    run_blocking(|| open_official_github_url().map_err(|e| e.to_string())).await
+async fn open_official_github() -> Result<(), CommandError> {
+    run_blocking(|| {
+        open_official_github_url()?;
+        Ok(())
+    })
+    .await
 }
 
 #[tauri::command]
-async fn open_managed_folder(space_id: Option<String>) -> Result<(), String> {
+async fn open_managed_folder(space_id: Option<String>) -> Result<(), CommandError> {
     run_blocking(move || {
-        let settings = load_settings().map_err(|e| e.to_string())?;
+        let settings = load_settings()?;
         ensure_terms_accepted(&settings)?;
         let target_dir = match space_id {
             None => settings.spaces_root.clone(),
             Some(id) => {
-                validate_space_id(&id).map_err(|e| e.to_string())?;
+                validate_space_id(&id)?;
                 let space = settings
                     .spaces
                     .iter()
                     .find(|s| s.id == id)
-                    .ok_or_else(|| format!("Space '{id}' was not found."))?;
+                    .ok_or_else(|| CommandError::space_not_found(id.clone()))?;
                 space_paths(&settings.spaces_root, &space.id).root
             }
         };
-        std::fs::create_dir_all(&target_dir).map_err(|e| e.to_string())?;
-        open_directory_in_explorer(&target_dir).map_err(|e| e.to_string())
+        std::fs::create_dir_all(&target_dir).map_err(cogravity_core::CoGravityError::Io)?;
+        open_directory_in_explorer(&target_dir)?;
+        Ok(())
     })
     .await
 }
@@ -631,27 +742,17 @@ fn parse_headless_launch_arg() -> Option<String> {
 pub fn run() {
     // Headless Desktop/Start Menu shortcut fast-path:
     // On success, launches the isolated Antigravity 2.0 Space detached and exits immediately (0 MB idle RAM).
-    // On failure, records the error and falls through to open the GUI so the user sees it immediately.
+    // On failure, records the structured error and falls through to open the GUI so the user sees it immediately.
     if let Some(space_id) = parse_headless_launch_arg() {
-        match load_settings() {
-            Ok(mut settings) => {
-                if !has_accepted_current_terms(&settings) {
-                    record_headless_launch_error(TERMS_REQUIRED_ERR);
-                } else {
-                    match launch_space_detached(&mut settings, &space_id) {
-                        Ok(_) => return,
-                        Err(err) => {
-                            record_headless_launch_error(&format!(
-                                "Could not launch Space '{space_id}' from shortcut: {err}"
-                            ));
-                        }
-                    }
-                }
-            }
+        let res = with_locked_settings_mut::<u32, CommandError, _>(|settings| {
+            ensure_terms_accepted(settings)?;
+            let pid = launch_space_detached(settings, &space_id)?;
+            Ok((pid, false))
+        });
+        match res {
+            Ok(_) => return,
             Err(err) => {
-                record_headless_launch_error(&format!(
-                    "Could not load CoGravity spaces for shortcut '{space_id}': {err}"
-                ));
+                record_headless_launch_error(&err.encode_for_headless_file());
             }
         }
     }
@@ -661,7 +762,7 @@ pub fn run() {
         .setup(|app| {
             // Create the main window from tauri.conf.json (where `"create": false` defers auto-creation)
             // so Portable Mode attaches `.data_directory(<portable_dir>\WebView2)` directly to Tauri's
-            // WebView2 context — preventing `%LOCALAPPDATA%\dev.cogravity.app` creation and avoiding
+            // WebView2 context, preventing `%LOCALAPPDATA%\dev.cogravity.app` creation and avoiding
             // process-wide `WEBVIEW2_USER_DATA_FOLDER` leakage into detached `Antigravity.exe` children.
             let window_config = app
                 .config()
@@ -699,4 +800,70 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("Failed to start CoGravity");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolves_duplicate_owners_symmetrically_without_sentinel_name_collision() {
+        let all_spaces = vec![
+            (
+                "space-1".to_string(),
+                "Primary Antigravity 2.0".to_string(),
+                Some("shared@example.com".to_string()),
+            ),
+            (
+                "space-2".to_string(),
+                "Client App".to_string(),
+                Some("SHARED@example.com".to_string()),
+            ),
+            (
+                "space-3".to_string(),
+                "Personal".to_string(),
+                Some("main@example.com".to_string()),
+            ),
+        ];
+
+        // Space 1 (index 0) must symmetrically detect Space 2 even though Space 2 appears later.
+        assert_eq!(
+            resolve_duplicate_owner(
+                "space-1",
+                Some("shared@example.com"),
+                Some("main@example.com"),
+                &all_spaces
+            ),
+            Some(DuplicateAccountOwner::Space {
+                id: "space-2".to_string(),
+                name: "Client App".to_string(),
+            })
+        );
+
+        // Space 2 colliding with a Space literally named "Primary Antigravity 2.0" must return
+        // `DuplicateAccountOwner::Space` (NOT `DuplicateAccountOwner::Primary`).
+        assert_eq!(
+            resolve_duplicate_owner(
+                "space-2",
+                Some("SHARED@example.com"),
+                Some("main@example.com"),
+                &all_spaces
+            ),
+            Some(DuplicateAccountOwner::Space {
+                id: "space-1".to_string(),
+                name: "Primary Antigravity 2.0".to_string(),
+            })
+        );
+
+        // Space 3 matching Primary email returns `DuplicateAccountOwner::Primary`.
+        assert_eq!(
+            resolve_duplicate_owner(
+                "space-3",
+                Some("main@example.com"),
+                Some("main@example.com"),
+                &all_spaces
+            ),
+            Some(DuplicateAccountOwner::Primary)
+        );
+    }
 }

@@ -5,13 +5,13 @@
  * missing key across locales at build time without external i18n dependencies.
  */
 
+import { OFFICIAL_GITHUB_DISPLAY } from "./constants.ts";
+
 export type UiLanguage = "en" | "zh-TW" | "zh-CN";
 
 export const DEFAULT_UI_LANGUAGE: UiLanguage = "en";
 export const UI_LANGUAGE_STORAGE_KEY = "cogravity.uiLanguage";
 export const TERMS_ACCEPTED_STORAGE_KEY = "cogravity.acceptedTermsVersion";
-/** Browser-preview fallback mirror of canonical `crates/cogravity-core/src/config.rs::CURRENT_TERMS_VERSION`. */
-export const CURRENT_TERMS_VERSION = 1;
 
 export interface LanguageOption {
   code: UiLanguage;
@@ -41,6 +41,33 @@ export function normalizeUiLanguage(raw: string | null | undefined): UiLanguage 
     return "zh-CN";
   }
   return DEFAULT_UI_LANGUAGE;
+}
+
+export interface CommandErrorMessages {
+  termsAcceptanceRequired: string;
+  emptySpaceName: string;
+  duplicateSpaceName: string;
+  invalidSpaceId: (detail: string) => string;
+  spaceNotFound: (id: string) => string;
+  spaceNotRunning: string;
+  spaceRunningBeforeRepair: string;
+  spaceRunningBeforeSwitchAccount: string;
+  spaceRunningBeforeDelete: string;
+  windowFocusFailed: string;
+  stopAccessDenied: (pid: number) => string;
+  stopTimedOut: (pid: number) => string;
+  antigravityNotFound: (detail: string) => string;
+  invalidAntigravityExecutable: (path: string) => string;
+  folderNotFound: (path: string) => string;
+  createdButShortcutFailed: (name: string, detail: string) => string;
+  createdButLaunchFailed: (name: string, detail: string) => string;
+  updatedButShortcutFailed: (name: string, detail: string) => string;
+  antigravityPathSavedButShortcutFailed: (name: string, detail: string) => string;
+  shortcutFailed: (detail: string) => string;
+  processFailed: (detail: string) => string;
+  ioFailed: (detail: string) => string;
+  jsonFailed: (detail: string) => string;
+  taskJoinFailed: (detail: string) => string;
 }
 
 export interface UiMessages {
@@ -225,23 +252,24 @@ export interface UiMessages {
   noticeTermsAccepted: string;
   noticeTermsSaveFailed: (err: string) => string;
   noticeDeclinePreview: string;
+  errors: CommandErrorMessages;
 }
 
 export const MESSAGES: Record<UiLanguage, UiMessages> = {
   en: {
-    documentTitle: "CoGravity — Parallel Spaces for Antigravity 2.0",
+    documentTitle: "CoGravity | Parallel Spaces for Antigravity 2.0",
     navAriaLabel: "CoGravity navigation",
     portableBadge: "Portable",
     creatorFullCredit: "CoGravity by Keith Li - Follow me on LinkedIn",
     creatorCreditAria: "CoGravity by Keith Li - Follow me on LinkedIn (opens in browser)",
     followLinkedinAction: "Follow on LinkedIn",
-    metaLinkedinAria: "Follow on LinkedIn — Keith Li (opens in browser)",
+    metaLinkedinAria: "Follow on LinkedIn: Keith Li (opens in browser)",
     officialGithubLink: "Official GitHub",
     officialGithubAria:
       "Open official CoGravity GitHub repository in browser (verify official downloads)",
     verifyOnGithubAction: "Verify on GitHub",
     metaSourceLabel: "Official Source",
-    metaSourceValue: "github.com/keithligh/CoGravity",
+    metaSourceValue: OFFICIAL_GITHUB_DISPLAY,
     officialSourceSecurityNote:
       "Security tip: Only download CoGravity from official GitHub Releases (with SHA-256 checksums) to avoid modified or malware-injected copies.",
     footerAriaLabel: "Creator credit, official source, and legal disclaimer",
@@ -255,7 +283,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     helpButtonTitle: "How CoGravity Works & About",
     newSpaceButton: "New Space",
     bootLoadingLabel: "Loading CoGravity Spaces…",
-    previewBannerBeforeCode: "Preview Mode — Launch ",
+    previewBannerBeforeCode: "Preview Mode: Launch ",
     previewBannerAfterCode:
       " on Windows to create live Antigravity 2.0 Spaces and Desktop shortcuts.",
     dismissNoticeAria: "Dismiss notice",
@@ -263,13 +291,13 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     primaryTitle: "Primary Antigravity 2.0",
     primarySignedIn: "Signed in",
     primaryNote:
-      "Untouched by CoGravity — keep opening your main account via your normal Antigravity icon.",
+      "Untouched by CoGravity: keep opening your main account via your normal Antigravity icon.",
     primaryStateActive: "Active",
     primaryStateMain: "Main Account",
     welcomeSectionAria: "Welcome Guide",
     welcomeHeadline: "Run multiple Antigravity 2.0 accounts side-by-side.",
     welcomeSubtitle:
-      "Give each authorized Google account its own Space, color-badged Desktop shortcut, and separate projects — with 0 MB background RAM once launched.",
+      "Give each authorized Google account its own Space, color-badged Desktop shortcut, and separate projects, with 0 MB background RAM once launched.",
     hideWelcomeGuide: "Hide Guide",
     showWelcomeGuide: "Show Welcome Guide",
     welcomeGuidePill: "Quick Guide",
@@ -279,7 +307,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     step2Body: "Log into another Google account natively inside the new Antigravity 2.0 window.",
     step3Title: "Launch Anytime",
     step3Body:
-      "Double-click your Desktop or Start Menu shortcut directly — CoGravity stays out of your way.",
+      "Double-click your Desktop or Start Menu shortcut directly; CoGravity stays out of your way.",
     createFirstSpaceCta: "Create Your First Space",
     howIsolationWorks: "How It Works",
     spacesHeading: "Account Spaces",
@@ -290,7 +318,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     spaceRunningState: (ramMb) => `Running${ramMb !== null ? ` · ${ramMb} MB` : ""}`,
     spaceReadyState: "Ready",
     duplicateQuotaPrefix: "Same Google account as ",
-    duplicateQuotaSuffix: " — quota is shared.",
+    duplicateQuotaSuffix: ": quota is shared.",
     switchAccountButton: "Switch Account",
     shortcutActivePill: "Desktop & Start Shortcut",
     noShortcutPill: "No Desktop Shortcut",
@@ -325,7 +353,8 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     spaceNamePlaceholder: "e.g. Account 2, Side Project, Client App",
     defaultSpaceName: (n) => `Account ${n}`,
     duplicateSpaceNameError: "Another Space already uses this name or shortcut filename.",
-    editRunningSpaceHint: "Window tint changes take effect the next time this Space launches.",
+    editRunningSpaceHint:
+      "Window tint and shared skills/plugins changes take effect the next time this Space launches.",
     windowTintLabel: "Window Tint & Shortcut Badge",
     themeLabels: {
       indigo: "Nebula Indigo",
@@ -337,7 +366,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     },
     toggleShortcutTitle: "Add color-badged shortcut to Desktop & Start Menu",
     toggleShortcutDesc:
-      "Distinct badged icon matching this Space's tint — double-click anytime with zero background app.",
+      "Distinct badged icon matching this Space's tint; double-click anytime with zero background app.",
     toggleSkillsTitle: "Share my installed skills, plugins & presets",
     toggleSkillsDesc:
       "Reuses your main Antigravity 2.0 skills, plugins, and permission presets safely while keeping Google logins, projects, and chats 100% separate.",
@@ -375,7 +404,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
       "Every Space gets a color-badged Desktop and Start Menu shortcut matching its window tint. Double-clicking opens that Antigravity 2.0 window directly and exits CoGravity immediately.",
     guideItem3Title: "Shared Skills & Clean Updates",
     guideItem3Body:
-      "Spaces can safely reuse your installed skills, plugins, and permission presets while keeping projects and chats isolated — and automatically clear stale caches after Antigravity updates.",
+      "Spaces can safely reuse your installed skills, plugins, and permission presets while keeping projects and chats isolated, and automatically clear stale caches after Antigravity updates.",
     metaVersionLabel: "Version",
     metaModeLabel: "Run Mode",
     metaModePortable: "Portable (self-contained folder)",
@@ -407,7 +436,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     noticeRepairedSpace: (name, mb) =>
       `Cleared stale locks and ${mb} MB of temporary cache for "${name}". Your Google sign-in and projects were untouched.`,
     noticeSignedOutSpace: (name) =>
-      `Signed out "${name}". Launch it again to sign into a different Google account — your projects, chats, and shortcut stay intact.`,
+      `Signed out "${name}". Launch it again to sign into a different Google account; your projects, chats, and shortcut stay intact.`,
     noticeRemovedSpace: (name) =>
       `Removed Space "${name}" and its shortcuts. Your real project folders were not touched.`,
     noticeFilePickerDesktopOnly: "File picker is available inside CoGravity.exe.",
@@ -429,22 +458,22 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
       "Personal authorized accounts only: built for running separate Google AI / Antigravity accounts you legitimately own.",
       "Zero tolerance for abuse: never farm free-tier quotas, share or pool personal accounts across people, or bypass suspensions.",
       "Local session storage: secondary Spaces save sign-in files in your PC's Space folder; keep your Windows PC and Portable USB drives secure.",
-      "Official download source only: get CoGravity exclusively from github.com/keithligh/CoGravity (with SHA-256 checksums) to avoid malware.",
+      `Official download source only: get CoGravity exclusively from ${OFFICIAL_GITHUB_DISPLAY} (with SHA-256 checksums) to avoid malware.`,
       "Provided “AS IS” under MIT by Keith Li: independent open-source tool with no affiliation to Google LLC.",
     ],
     termsFullClausesHeading: "Full Terms & Legal Disclaimers",
     termsSection1Title: "1. Intended Fair Use (Authorized Single-User Accounts Only)",
     termsSection1Body:
-      "CoGravity is a local Windows profile and shortcut launcher built strictly for legitimate single-user workflows — such as running separate paid Google AI / Antigravity subscriptions you personally own on independent projects, or separating a personal Google account from an authorized work or client Google Workspace account. You must hold lawful authorization for every account used and comply in full with Google's Terms of Service, the Google Antigravity Additional Terms of Service (antigravity.google/terms), applicable third-party model terms, and any employer or Workspace policies.",
+      "CoGravity is a local Windows profile and shortcut launcher built strictly for legitimate single-user workflows, such as running separate paid Google AI / Antigravity subscriptions you personally own on independent projects, or separating a personal Google account from an authorized work or client Google Workspace account. You must hold lawful authorization for every account used and comply in full with Google's Terms of Service, the Google Antigravity Additional Terms of Service (antigravity.google/terms), applicable third-party model terms, and any employer or Workspace policies.",
     termsSection2Title: "2. Strictly Prohibited Abuse (Zero Tolerance)",
     termsSection2Body:
       "The authors and maintainers STRICTLY FORBID using CoGravity to abuse, circumvent, interfere with, or violate Google's Terms of Service or applicable law. Prohibited misuse includes free-tier, trial, or promotional quota farming (\"Sybil abuse\") with bulk or disposable accounts; sharing, pooling, sublicensing, or reselling individual account entitlements across multiple people; accessing unauthorized accounts or evading prior suspensions; and any harmful automation or service disruption.",
     termsSection3Title: "3. Technical, Credential & Account Risk Disclosure",
     termsSection3Body:
-      "Although CoGravity launches Google's unmodified official Antigravity.exe without patching binaries or proxying traffic, Windows keyring isolation (--user-data-dir, USERPROFILE/HOME, SSH_CONNECTION, and local -keyring-unavailable markers) relies on Antigravity's internal fallback behavior, which Google updates may change or break at any time. Secondary Spaces store local file-backed OAuth session files inside <space>\\home\\.gemini\\ protected by Windows filesystem permissions rather than Windows Credential Manager — secure your PC, never use shared/untrusted hosts, never sync Spaces\\ to shared cloud storage, and encrypt removable USB drives (e.g., BitLocker) in Portable Mode. Google LLC retains sole discretion to flag, rate-limit, or suspend access; CoGravity provides zero ToS immunity.",
+      "Although CoGravity launches Google's unmodified official Antigravity.exe without patching binaries or proxying traffic, Windows keyring isolation (--user-data-dir, USERPROFILE/HOME, SSH_CONNECTION, and local -keyring-unavailable markers) relies on Antigravity's internal fallback behavior, which Google updates may change or break at any time. Secondary Spaces store local file-backed OAuth session files inside <space>\\home\\.gemini\\ protected by Windows filesystem permissions rather than Windows Credential Manager: secure your PC, never use shared/untrusted hosts, never sync Spaces\\ to shared cloud storage, and encrypt removable USB drives (e.g., BitLocker) in Portable Mode. Google LLC retains sole discretion to flag, rate-limit, or suspend access; CoGravity provides zero ToS immunity.",
     termsSection4Title: "4. \"AS IS\" Disclaimer, Zero Maintainer Liability & Non-Affiliation",
     termsSection4Body:
-      'Originally created by Keith Li (https://www.linkedin.com/in/keithlihk/ · keithli.com) and provided strictly "AS IS" and "AS AVAILABLE" without warranty of any kind under the MIT License (which governs CoGravity\'s own source code copyright only, requires preserving Keith Li\'s Original Creator Attribution in any reuse of the source code, and grants no rights under third-party Terms of Service). The authors, maintainers, and contributors are NOT responsible or liable for how any user or third party uses or misuses this software, nor for any direct, indirect, incidental, special, exemplary, or consequential damages under any legal theory — including Antigravity restrictions, account flags, suspensions, bans, quota or subscription forfeiture, credential exposure, or data loss. You use CoGravity entirely at your own risk and, to the maximum extent permitted by law, agree to hold the authors harmless from claims arising from your misuse or Terms violations. Maintainers offer zero support for abuse and may modify or discontinue CoGravity at any time. Independent open-source project — not affiliated with or endorsed by Google LLC. Not legal advice.',
+      'Originally created by Keith Li (https://www.linkedin.com/in/keithlihk/ · keithli.com) and provided strictly "AS IS" and "AS AVAILABLE" without warranty of any kind under the MIT License (which governs CoGravity\'s own source code copyright only, requires preserving Keith Li\'s Original Creator Attribution in any reuse of the source code, and grants no rights under third-party Terms of Service). The authors, maintainers, and contributors are NOT responsible or liable for how any user or third party uses or misuses this software, nor for any direct, indirect, incidental, special, exemplary, or consequential damages under any legal theory, including Antigravity restrictions, account flags, suspensions, bans, quota or subscription forfeiture, credential exposure, or data loss. You use CoGravity entirely at your own risk and, to the maximum extent permitted by law, agree to hold the authors harmless from claims arising from your misuse or Terms violations. Maintainers offer zero support for abuse and may modify or discontinue CoGravity at any time. Independent open-source project; not affiliated with or endorsed by Google LLC. Not legal advice.',
     termsAgreeCheckboxLabel:
       "I have read, understood, and agree to the CoGravity Terms of Use, Fair Use Policy, Risk Disclosure, and Legal Disclaimer. I confirm I will only use authorized accounts, accept all risks, and will never abuse this software.",
     termsDeclineExitButton: "Decline & Exit",
@@ -456,21 +485,58 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     noticeTermsSaveFailed: (err) => `Could not save terms acceptance: ${err}`,
     noticeDeclinePreview:
       "Declined in browser preview. In CoGravity.exe, clicking Decline & Exit closes the app immediately.",
+    errors: {
+      termsAcceptanceRequired:
+        "Please review and accept the CoGravity Terms of Use & Legal Disclaimer before creating or launching Spaces.",
+      emptySpaceName: "Give your Space a name (for example, 'Account 2' or 'Mobile App').",
+      duplicateSpaceName: "Another Space already uses that name or shortcut filename.",
+      invalidSpaceId: (detail) => `Invalid space configuration: ${detail}`,
+      spaceNotFound: (id) => `Space '${id}' was not found.`,
+      spaceNotRunning: "This Space is not currently running.",
+      spaceRunningBeforeRepair:
+        "Close this Space's Antigravity 2.0 window first before repairing.",
+      spaceRunningBeforeSwitchAccount:
+        "Close this Space's Antigravity 2.0 window first before switching its Google account.",
+      spaceRunningBeforeDelete:
+        "Close this Space's Antigravity 2.0 window before deleting it.",
+      windowFocusFailed: "Could not bring the Antigravity 2.0 window to the front.",
+      stopAccessDenied: (pid) =>
+        `Could not close Antigravity 2.0 (PID ${pid}): Access denied. If that window was launched as Administrator, close it directly.`,
+      stopTimedOut: (pid) =>
+        `Could not close Antigravity 2.0 (PID ${pid}): Process did not exit in time.`,
+      antigravityNotFound: (detail) => `Antigravity 2.0 was not found: ${detail}`,
+      invalidAntigravityExecutable: (path) =>
+        `Selected file must be Google Antigravity 2.0 (Antigravity.exe): ${path}`,
+      folderNotFound: (path) => `Folder does not exist: ${path}`,
+      createdButShortcutFailed: (name, detail) =>
+        `Space '${name}' was created, but shortcut creation failed: ${detail}`,
+      createdButLaunchFailed: (name, detail) =>
+        `Space '${name}' was created, but launching Antigravity 2.0 failed: ${detail}`,
+      updatedButShortcutFailed: (name, detail) =>
+        `Space '${name}' was updated, but shortcut sync failed: ${detail}`,
+      antigravityPathSavedButShortcutFailed: (name, detail) =>
+        `Saved the new Antigravity 2.0 path, but refreshing the shortcut for '${name}' failed: ${detail}`,
+      shortcutFailed: (detail) => `Shortcut error: ${detail}`,
+      processFailed: (detail) => `Process error: ${detail}`,
+      ioFailed: (detail) => `I/O error: ${detail}`,
+      jsonFailed: (detail) => `JSON error: ${detail}`,
+      taskJoinFailed: (detail) => `Background task error: ${detail}`,
+    },
   },
 
   "zh-TW": {
-    documentTitle: "CoGravity — Antigravity 2.0 多帳號獨立空間",
+    documentTitle: "CoGravity | Antigravity 2.0 多帳號獨立空間",
     navAriaLabel: "CoGravity 導覽列",
     portableBadge: "可攜版",
     creatorFullCredit: "CoGravity by Keith Li - 在 LinkedIn 追蹤我",
     creatorCreditAria: "CoGravity by Keith Li - 在 LinkedIn 追蹤我（於瀏覽器開啟）",
     followLinkedinAction: "追蹤 LinkedIn",
-    metaLinkedinAria: "追蹤 LinkedIn — Keith Li（於瀏覽器開啟）",
+    metaLinkedinAria: "追蹤 LinkedIn：Keith Li（於瀏覽器開啟）",
     officialGithubLink: "官方 GitHub",
     officialGithubAria: "在瀏覽器開啟 CoGravity 官方 GitHub 儲存庫（驗證官方下載來源）",
     verifyOnGithubAction: "前往 GitHub 驗證",
     metaSourceLabel: "官方來源",
-    metaSourceValue: "github.com/keithligh/CoGravity",
+    metaSourceValue: OFFICIAL_GITHUB_DISPLAY,
     officialSourceSecurityNote:
       "安全提醒：請僅從官方 GitHub Releases 下載 CoGravity（附 SHA-256 校驗碼），切勿執行來路不明的修改版以免遭受惡意程式侵害。",
     footerAriaLabel: "原創作者資訊、官方來源與免責聲明",
@@ -484,19 +550,19 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     helpButtonTitle: "運作原理與關於 CoGravity",
     newSpaceButton: "新增空間",
     bootLoadingLabel: "正在載入 CoGravity 空間…",
-    previewBannerBeforeCode: "預覽模式 — 請在 Windows 上執行 ",
+    previewBannerBeforeCode: "預覽模式：請在 Windows 上執行 ",
     previewBannerAfterCode: " 以建立實際的 Antigravity 2.0 空間與桌面捷徑。",
     dismissNoticeAria: "關閉提示",
     primarySectionAria: "主程式 Antigravity 2.0 帳號",
     primaryTitle: "主程式 Antigravity 2.0",
     primarySignedIn: "已登入",
-    primaryNote: "CoGravity 不會更動主程式設定 — 請繼續使用原本的 Antigravity 圖示開啟主帳號。",
+    primaryNote: "CoGravity 不會更動主程式設定，請繼續使用原本的 Antigravity 圖示開啟主帳號。",
     primaryStateActive: "執行中",
     primaryStateMain: "主帳號",
     welcomeSectionAria: "歡迎指南",
     welcomeHeadline: "在 Windows 同時並排執行多個 Antigravity 2.0 帳號。",
     welcomeSubtitle:
-      "為每個合法擁有的 Google 帳號建立專屬空間、彩色徽章桌面捷徑與獨立專案 — 啟動後背景零記憶體佔用 (0 MB)。",
+      "為每個合法擁有的 Google 帳號建立專屬空間、彩色徽章桌面捷徑與獨立專案，啟動後背景零記憶體佔用 (0 MB)。",
     hideWelcomeGuide: "隱藏指南",
     showWelcomeGuide: "顯示歡迎指南",
     welcomeGuidePill: "快速指南",
@@ -505,7 +571,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     step2Title: "登入一次即可",
     step2Body: "在全新的 Antigravity 2.0 視窗內直接登入另一個 Google 帳號。",
     step3Title: "隨時一鍵啟動",
-    step3Body: "直接雙擊桌面或開始功能表捷徑即可開啟 — 不需要讓 CoGravity 常駐背景。",
+    step3Body: "直接雙擊桌面或開始功能表捷徑即可開啟，不需要讓 CoGravity 常駐背景。",
     createFirstSpaceCta: "建立第一個空間",
     howIsolationWorks: "運作原理",
     spacesHeading: "帳號空間",
@@ -516,7 +582,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     spaceRunningState: (ramMb) => `執行中${ramMb !== null ? ` · ${ramMb} MB` : ""}`,
     spaceReadyState: "就緒",
     duplicateQuotaPrefix: "與 ",
-    duplicateQuotaSuffix: " 使用相同的 Google 帳號 — 額度會共用。",
+    duplicateQuotaSuffix: " 使用相同的 Google 帳號，額度會共用。",
     switchAccountButton: "切換帳號",
     shortcutActivePill: "桌面與開始捷徑",
     noShortcutPill: "未建立桌面捷徑",
@@ -551,7 +617,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     spaceNamePlaceholder: "例如：Account 2、副專案、接案應用",
     defaultSpaceName: (n) => `帳號 ${n}`,
     duplicateSpaceNameError: "已有其他空間使用此名稱或相同捷徑檔名。",
-    editRunningSpaceHint: "視窗色調變更將於下次啟動此空間時生效。",
+    editRunningSpaceHint: "視窗色調與共用技能／外掛變更將於下次啟動此空間時生效。",
     windowTintLabel: "視窗色調與捷徑徽章",
     themeLabels: {
       indigo: "星雲靛藍",
@@ -562,7 +628,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
       obsidian: "純粹曜黑",
     },
     toggleShortcutTitle: "加入彩色徽章捷徑至桌面與開始功能表",
-    toggleShortcutDesc: "圖示會附帶此空間的專屬色標 — 隨時雙擊直接開啟，無須背景常駐。",
+    toggleShortcutDesc: "圖示會附帶此空間的專屬色標，隨時雙擊直接開啟，無須背景常駐。",
     toggleSkillsTitle: "共用我已安裝的技能、外掛與偏好設定",
     toggleSkillsDesc:
       "安全複用主程式已安裝的技能、外掛與權限預設；Google 登入、專案與對話紀錄維持 100% 獨立。",
@@ -600,7 +666,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
       "每個空間都會產生對應色標的桌面與開始功能表捷徑。雙擊即可直接啟動該 Antigravity 2.0 視窗並立即結束 CoGravity。",
     guideItem3Title: "共用技能預設與更新後自動清理",
     guideItem3Body:
-      "空間可安全共用您已安裝的技能、外掛與權限預設，並保持專案與對話獨立 — 在 Antigravity 更新後也會自動清除過期快取。",
+      "空間可安全共用您已安裝的技能、外掛與權限預設，並保持專案與對話獨立，在 Antigravity 更新後也會自動清除過期快取。",
     metaVersionLabel: "版本",
     metaModeLabel: "運作模式",
     metaModePortable: "可攜版（資料夾獨立封裝）",
@@ -632,7 +698,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     noticeRepairedSpace: (name, mb) =>
       `已清除「${name}」的過期鎖定檔與 ${mb} MB 暫存快取，您的 Google 登入與專案不受影響。`,
     noticeSignedOutSpace: (name) =>
-      `已登出「${name}」。重新啟動即可登入其他 Google 帳號 — 您的專案、對話與捷徑均完整保留。`,
+      `已登出「${name}」。重新啟動即可登入其他 Google 帳號，您的專案、對話與捷徑均完整保留。`,
     noticeRemovedSpace: (name) =>
       `已移除空間「${name}」與其捷徑。您實際的專案資料夾未被更動。`,
     noticeFilePickerDesktopOnly: "檔案選擇器僅可在 CoGravity.exe 內使用。",
@@ -653,22 +719,22 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
       "僅限合法授權之個人帳號：專為並排使用您本人擁有的 Google AI / Antigravity 帳號而設。",
       "嚴格禁止濫用：不得用於刷取免費額度、多人共享個人帳號或規避停權限制。",
       "本機儲存登入狀態：次要空間會將工作階段存於電腦資料夾中；請妥善保護電腦與可攜隨身碟。",
-      "認明唯一官方下載來源：請僅從 github.com/keithligh/CoGravity 下載（附 SHA-256 校驗碼），防範惡意竄改軟體。",
+      `認明唯一官方下載來源：請僅從 ${OFFICIAL_GITHUB_DISPLAY} 下載（附 SHA-256 校驗碼），防範惡意竄改軟體。`,
       "由 Keith Li 依 MIT 授權「現況」提供：獨立開源工具，與 Google LLC 無任何關聯。",
     ],
     termsFullClausesHeading: "完整條款與法律免責聲明",
     termsSection1Title: "1. 合理使用範圍（僅限合法授權之個人帳號）",
     termsSection1Body:
-      "CoGravity 是專為單一使用者合法多帳號工作流程設計的本機 Windows 設定檔與捷徑啟動器 — 例如在獨立專案上並排使用您個人合法付費的多個 Google AI / Antigravity 訂閱方案，或將個人 Google 帳號與經授權的工作／客戶 Google Workspace 帳號乾淨隔離。您必須對所登入的每個帳號擁有合法使用權，並完整遵守 Google 服務條款、Google Antigravity 附加服務條款 (antigravity.google/terms)、第三方模型條款及所屬組織政策。",
+      "CoGravity 是專為單一使用者合法多帳號工作流程設計的本機 Windows 設定檔與捷徑啟動器，例如在獨立專案上並排使用您個人合法付費的多個 Google AI / Antigravity 訂閱方案，或將個人 Google 帳號與經授權的工作／客戶 Google Workspace 帳號乾淨隔離。您必須對所登入的每個帳號擁有合法使用權，並完整遵守 Google 服務條款、Google Antigravity 附加服務條款 (antigravity.google/terms)、第三方模型條款及所屬組織政策。",
     termsSection2Title: "2. 嚴格禁止濫用行為（零容忍）",
     termsSection2Body:
       "作者與維護者「嚴格禁止」將 CoGravity 用於濫用、規避、干擾或違反 Google 服務條款或相關法規的任何行為，包含但不限於：建立、輪替或操作大量免費／一次性帳號以套取免費或試用額度（Sybil 濫用）；將個人帳號權益跨多人共享、合併額度、轉授或轉售；未經授權存取帳號或規避既有停權限制；以及任何破壞服務或違法自動化行為。",
     termsSection3Title: "3. 技術、憑證與帳號風險揭露（風險自負）",
     termsSection3Body:
-      "雖然 CoGravity 啟動未修改的官方 Antigravity.exe 且不注入程式或代理流量，但 Windows 金鑰隔離（--user-data-dir、USERPROFILE/HOME、SSH_CONNECTION 與本機 -keyring-unavailable 標記）依賴 Antigravity 內部環境與檔案儲存備援機制，未來官方更新可能隨時變更或失效。次要空間會將 OAuth 工作階段檔案存於 <space>\\home\\.gemini\\ 本機目錄（受 Windows 檔案權限保護而非 Windows 認證管理員）— 請確保電腦安全、勿於公用或不信任主機使用、勿將 Spaces\\ 同步至公開／共用雲端，並在隨身碟使用可攜版時啟用加密（如 BitLocker）。Google LLC 保留條款解釋、限流與停權之唯一決定權，使用 CoGravity 不提供任何免責或防封鎖保證。",
+      "雖然 CoGravity 啟動未修改的官方 Antigravity.exe 且不注入程式或代理流量，但 Windows 金鑰隔離（--user-data-dir、USERPROFILE/HOME、SSH_CONNECTION 與本機 -keyring-unavailable 標記）依賴 Antigravity 內部環境與檔案儲存備援機制，未來官方更新可能隨時變更或失效。次要空間會將 OAuth 工作階段檔案存於 <space>\\home\\.gemini\\ 本機目錄（受 Windows 檔案權限保護而非 Windows 認證管理員）：請確保電腦安全、勿於公用或不信任主機使用、勿將 Spaces\\ 同步至公開／共用雲端，並在隨身碟使用可攜版時啟用加密（如 BitLocker）。Google LLC 保留條款解釋、限流與停權之唯一決定權，使用 CoGravity 不提供任何免責或防封鎖保證。",
     termsSection4Title: "4. 「現況」免責聲明、維護者零責任與非關聯聲明",
     termsSection4Body:
-      "本專案由 Keith Li (https://www.linkedin.com/in/keithlihk/ · keithli.com) 原創建立，依據 MIT 授權以「現況 (AS IS)」及「可用現狀」提供，不附帶任何明示或默示保證（MIT 授權僅規範 CoGravity 原始碼著作權，任何使用本原始碼之衍生或再散佈均須保留 Keith Li 的原創作者歸屬聲明，且不授予任何第三方服務條款下之權利或豁免）。作者、維護者與貢獻者「不對任何人使用或濫用本軟體的方式承擔任何責任」，亦不對因使用本軟體所引起的任何直接、間接、附帶、特殊或衍生損害負責 — 包含但不限於 Antigravity 存取受限、帳號標記、停權、封鎖、額度或訂閱損失、憑證外洩或資料遺失。您須自行承擔全部風險，並在法律允許的最大範圍內免除作者因您的濫用或違約所生之責任。維護者不對濫用行為提供任何支援，且保留隨時修改或停止發布之權利。本專案為獨立開源工具，與 Google LLC 無任何關聯或背書關係。本聲明不構成法律意見。",
+      "本專案由 Keith Li (https://www.linkedin.com/in/keithlihk/ · keithli.com) 原創建立，依據 MIT 授權以「現況 (AS IS)」及「可用現狀」提供，不附帶任何明示或默示保證（MIT 授權僅規範 CoGravity 原始碼著作權，任何使用本原始碼之衍生或再散佈均須保留 Keith Li 的原創作者歸屬聲明，且不授予任何第三方服務條款下之權利或豁免）。作者、維護者與貢獻者「不對任何人使用或濫用本軟體的方式承擔任何責任」，亦不對因使用本軟體所引起的任何直接、間接、附帶、特殊或衍生損害負責，包含但不限於 Antigravity 存取受限、帳號標記、停權、封鎖、額度或訂閱損失、憑證外洩或資料遺失。您須自行承擔全部風險，並在法律允許的最大範圍內免除作者因您的濫用或違約所生之責任。維護者不對濫用行為提供任何支援，且保留隨時修改或停止發布之權利。本專案為獨立開源工具，與 Google LLC 無任何關聯或背書關係。本聲明不構成法律意見。",
     termsAgreeCheckboxLabel:
       "我已詳閱、理解並同意 CoGravity 使用條款、合理使用政策、風險揭露與免責聲明。我確認僅使用合法授權帳號、自行承擔所有風險，且絕不濫用本軟體。",
     termsDeclineExitButton: "不同意並結束",
@@ -680,21 +746,53 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     noticeTermsSaveFailed: (err) => `無法儲存條款同意紀錄：${err}`,
     noticeDeclinePreview:
       "瀏覽器預覽模式下已拒絕條款。在 CoGravity.exe 中點擊「不同意並結束」將立即關閉程式。",
+    errors: {
+      termsAcceptanceRequired: "建立或啟動空間前，請先閱讀並同意 CoGravity 使用條款與免責聲明。",
+      emptySpaceName: "請為您的空間取一個名稱（例如「Account 2」或「行動專案」）。",
+      duplicateSpaceName: "已有其他空間使用該名稱或相同捷徑檔名。",
+      invalidSpaceId: (detail) => `無效的空間設定：${detail}`,
+      spaceNotFound: (id) => `找不到空間「${id}」。`,
+      spaceNotRunning: "此空間目前並未執行。",
+      spaceRunningBeforeRepair: "修復前，請先關閉此空間的 Antigravity 2.0 視窗。",
+      spaceRunningBeforeSwitchAccount: "切換 Google 帳號前，請先關閉此空間的 Antigravity 2.0 視窗。",
+      spaceRunningBeforeDelete: "刪除前，請先關閉此空間的 Antigravity 2.0 視窗。",
+      windowFocusFailed: "無法將 Antigravity 2.0 視窗切換到最前方。",
+      stopAccessDenied: (pid) =>
+        `無法關閉 Antigravity 2.0（PID ${pid}）：存取被拒。若該視窗以系統管理員身分啟動，請直接手動關閉。`,
+      stopTimedOut: (pid) => `無法關閉 Antigravity 2.0（PID ${pid}）：程式未在時限內結束。`,
+      antigravityNotFound: (detail) => `找不到 Antigravity 2.0：${detail}`,
+      invalidAntigravityExecutable: (path) =>
+        `選擇的檔案必須是 Google Antigravity 2.0（Antigravity.exe）：${path}`,
+      folderNotFound: (path) => `找不到資料夾：${path}`,
+      createdButShortcutFailed: (name, detail) =>
+        `已建立空間「${name}」，但建立捷徑失敗：${detail}`,
+      createdButLaunchFailed: (name, detail) =>
+        `已建立空間「${name}」，但啟動 Antigravity 2.0 失敗：${detail}`,
+      updatedButShortcutFailed: (name, detail) =>
+        `已更新空間「${name}」，但同步捷徑失敗：${detail}`,
+      antigravityPathSavedButShortcutFailed: (name, detail) =>
+        `已儲存新的 Antigravity 2.0 路徑，但重新整理「${name}」的捷徑失敗：${detail}`,
+      shortcutFailed: (detail) => `捷徑錯誤：${detail}`,
+      processFailed: (detail) => `處理程序錯誤：${detail}`,
+      ioFailed: (detail) => `檔案 I/O 錯誤：${detail}`,
+      jsonFailed: (detail) => `JSON 設定錯誤：${detail}`,
+      taskJoinFailed: (detail) => `背景工作錯誤：${detail}`,
+    },
   },
 
   "zh-CN": {
-    documentTitle: "CoGravity — Antigravity 2.0 多账号独立空间",
+    documentTitle: "CoGravity | Antigravity 2.0 多账号独立空间",
     navAriaLabel: "CoGravity 导航栏",
     portableBadge: "便携版",
     creatorFullCredit: "CoGravity by Keith Li - 在 LinkedIn 关注我",
     creatorCreditAria: "CoGravity by Keith Li - 在 LinkedIn 关注我（在浏览器打开）",
     followLinkedinAction: "关注 LinkedIn",
-    metaLinkedinAria: "关注 LinkedIn — Keith Li（在浏览器打开）",
+    metaLinkedinAria: "关注 LinkedIn：Keith Li（在浏览器打开）",
     officialGithubLink: "官方 GitHub",
     officialGithubAria: "在浏览器中打开 CoGravity 官方 GitHub 仓库（验证官方下载来源）",
     verifyOnGithubAction: "前往 GitHub 验证",
     metaSourceLabel: "官方来源",
-    metaSourceValue: "github.com/keithligh/CoGravity",
+    metaSourceValue: OFFICIAL_GITHUB_DISPLAY,
     officialSourceSecurityNote:
       "安全提醒：请仅从官方 GitHub Releases 下载 CoGravity（附 SHA-256 校验和），切勿运行来路不明的修改版以免遭受恶意软件侵害。",
     footerAriaLabel: "原创作者信息、官方来源与免责声明",
@@ -708,19 +806,19 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     helpButtonTitle: "工作原理与关于 CoGravity",
     newSpaceButton: "新建空间",
     bootLoadingLabel: "正在加载 CoGravity 空间…",
-    previewBannerBeforeCode: "预览模式 — 请在 Windows 上运行 ",
+    previewBannerBeforeCode: "预览模式：请在 Windows 上运行 ",
     previewBannerAfterCode: " 以创建真实的 Antigravity 2.0 空间和桌面快捷方式。",
     dismissNoticeAria: "关闭提示",
     primarySectionAria: "主程序 Antigravity 2.0 账号",
     primaryTitle: "主程序 Antigravity 2.0",
     primarySignedIn: "已登录",
-    primaryNote: "CoGravity 不会改动主程序配置 — 请继续使用原来的 Antigravity 图标打开主账号。",
+    primaryNote: "CoGravity 不会改动主程序配置，请继续使用原来的 Antigravity 图标打开主账号。",
     primaryStateActive: "运行中",
     primaryStateMain: "主账号",
     welcomeSectionAria: "欢迎指南",
     welcomeHeadline: "在 Windows 上同时并行运行多个 Antigravity 2.0 账号。",
     welcomeSubtitle:
-      "为每个合法拥有的 Google 账号创建专属空间、彩色徽章桌面快捷方式与独立项目 — 启动后后台零内存占用 (0 MB)。",
+      "为每个合法拥有的 Google 账号创建专属空间、彩色徽章桌面快捷方式与独立项目，启动后后台零内存占用 (0 MB)。",
     hideWelcomeGuide: "隐藏指南",
     showWelcomeGuide: "显示欢迎指南",
     welcomeGuidePill: "快速指南",
@@ -729,7 +827,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     step2Title: "登录一次即可",
     step2Body: "在全新的 Antigravity 2.0 窗口内直接登录另一个 Google 账号。",
     step3Title: "随时一键启动",
-    step3Body: "直接双击桌面或开始菜单快捷方式即可启动 — 无需 CoGravity 常驻后台。",
+    step3Body: "直接双击桌面或开始菜单快捷方式即可启动，无需 CoGravity 常驻后台。",
     createFirstSpaceCta: "创建第一个空间",
     howIsolationWorks: "工作原理",
     spacesHeading: "账号空间",
@@ -740,7 +838,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     spaceRunningState: (ramMb) => `运行中${ramMb !== null ? ` · ${ramMb} MB` : ""}`,
     spaceReadyState: "就绪",
     duplicateQuotaPrefix: "与 ",
-    duplicateQuotaSuffix: " 使用相同的 Google 账号 — 配额会共享。",
+    duplicateQuotaSuffix: " 使用相同的 Google 账号，配额会共享。",
     switchAccountButton: "切换账号",
     shortcutActivePill: "桌面与开始快捷方式",
     noShortcutPill: "未创建桌面快捷方式",
@@ -775,7 +873,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     spaceNamePlaceholder: "例如：Account 2、副项目、客户应用",
     defaultSpaceName: (n) => `账号 ${n}`,
     duplicateSpaceNameError: "已有其他空间使用此名称或相同快捷方式文件名。",
-    editRunningSpaceHint: "窗口色调更改将在下次启动此空间时生效。",
+    editRunningSpaceHint: "窗口色调与共享技能/插件更改将在下次启动此空间时生效。",
     windowTintLabel: "窗口色调与快捷方式徽章",
     themeLabels: {
       indigo: "星云靛蓝",
@@ -786,7 +884,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
       obsidian: "纯粹曜黑",
     },
     toggleShortcutTitle: "添加彩色徽章快捷方式到桌面与开始菜单",
-    toggleShortcutDesc: "图标自带该空间的专属色标 — 随时双击直达，无需后台常驻。",
+    toggleShortcutDesc: "图标自带该空间的专属色标，随时双击直达，无需后台常驻。",
     toggleSkillsTitle: "共享我已安装的技能、插件与预设配置",
     toggleSkillsDesc:
       "安全复用主程序已安装的技能、插件与权限预设；Google 登录、项目与聊天记录保持 100% 隔离。",
@@ -824,7 +922,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
       "每个空间都会生成带有对应色标的桌面和开始菜单快捷方式。双击即可直接打开该 Antigravity 2.0 窗口并立即退出 CoGravity。",
     guideItem3Title: "共享技能预设与更新后自动清理",
     guideItem3Body:
-      "空间可安全复用您已安装的技能、插件和权限预设，同时保持项目与对话隔离 — 在 Antigravity 更新后还会自动清理过期缓存。",
+      "空间可安全复用您已安装的技能、插件和权限预设，同时保持项目与对话隔离，在 Antigravity 更新后还会自动清理过期缓存。",
     metaVersionLabel: "版本",
     metaModeLabel: "运行模式",
     metaModePortable: "便携版（独立文件夹）",
@@ -856,7 +954,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     noticeRepairedSpace: (name, mb) =>
       `已清理「${name}」的过期锁文件与 ${mb} MB 临时缓存，您的 Google 登录与项目不受影响。`,
     noticeSignedOutSpace: (name) =>
-      `已退出「${name}」的登录。重新启动即可登录其他 Google 账号 — 您的项目、聊天与快捷方式均完好保留。`,
+      `已退出「${name}」的登录。重新启动即可登录其他 Google 账号，您的项目、聊天与快捷方式均完好保留。`,
     noticeRemovedSpace: (name) =>
       `已移除空间「${name}」及其快捷方式。您实际的项目文件夹未被改动。`,
     noticeFilePickerDesktopOnly: "文件选择器仅可在 CoGravity.exe 中使用。",
@@ -877,22 +975,22 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
       "仅限合法授权的个人账号：专为并行运行您本人拥有的 Google AI / Antigravity 账号而打造。",
       "严格禁止滥用：严禁刷取免费配额、多人共享个人账号或规避既有封禁限制。",
       "本地保存登录会话：次要空间会将登录文件保存在电脑目录中；请妥善保护电脑与便携 U 盘。",
-      "认准唯一官方下载来源：请仅从 github.com/keithligh/CoGravity 下载（附 SHA-256 校验和），防范恶意篡改软件。",
+      `认准唯一官方下载来源：请仅从 ${OFFICIAL_GITHUB_DISPLAY} 下载（附 SHA-256 校验和），防范恶意篡改软件。`,
       "由 Keith Li 按 MIT 许可「按现状」提供：独立开源工具，与 Google LLC 无任何关联。",
     ],
     termsFullClausesHeading: "完整条款与法律免责声明",
     termsSection1Title: "1. 合理使用范围（仅限合法授权的个人账号）",
     termsSection1Body:
-      "CoGravity 是专为单一用户合法多账号工作流打造的本地 Windows 配置与快捷方式启动器 — 例如在独立项目上并行使用您个人合法付费的多个 Google AI / Antigravity 订阅套餐，或将个人 Google 账号与获得授权的工作/客户 Google Workspace 账号清晰隔离。您必须对登录的每个账号拥有合法使用权，并完整遵守 Google 服务条款、Google Antigravity 附加服务条款 (antigravity.google/terms)、第三方模型条款及所属组织政策。",
+      "CoGravity 是专为单一用户合法多账号工作流打造的本地 Windows 配置与快捷方式启动器，例如在独立项目上并行使用您个人合法付费的多个 Google AI / Antigravity 订阅套餐，或将个人 Google 账号与获得授权的工作/客户 Google Workspace 账号清晰隔离。您必须对登录的每个账号拥有合法使用权，并完整遵守 Google 服务条款、Google Antigravity 附加服务条款 (antigravity.google/terms)、第三方模型条款及所属组织政策。",
     termsSection2Title: "2. 严格禁止滥用行为（零容忍）",
     termsSection2Body:
       "作者与维护者「严格禁止」将 CoGravity 用于滥用、规避、干扰或违反 Google 服务条款及相关法律法规的任何行为，包括但不限于：创建、轮换或操作批量免费/一次性账号以刷取免费或试用配额（Sybil 滥用）；将个人账号权益跨多人共享、合并配额、转授或转售；未经授权访问账号或规避既有封禁限制；以及任何破坏服务或违法自动化行为。",
     termsSection3Title: "3. 技术、凭据与账号风险披露（风险自担）",
     termsSection3Body:
-      "尽管 CoGravity 启动未修改的官方 Antigravity.exe 且不注入程序或代理流量，但 Windows 凭据隔离（--user-data-dir、USERPROFILE/HOME、SSH_CONNECTION 与本地 -keyring-unavailable 标记）依赖 Antigravity 内部环境与文件存储回退机制，未来官方更新可能随时变更或失效。次要空间会将 OAuth 会话文件保存在 <space>\\home\\.gemini\\ 本地目录（受 Windows 文件权限保护而非 Windows 凭据管理器）— 请确保电脑安全、切勿在公共或不信任主机上使用、切勿将 Spaces\\ 同步到公开/共享云盘，并在 U 盘使用便携版时启用加密（如 BitLocker）。Google LLC 保留条款解释、限流与封禁的唯一决定权，使用 CoGravity 不提供任何免责或防封禁保证。",
+      "尽管 CoGravity 启动未修改的官方 Antigravity.exe 且不注入程序或代理流量，但 Windows 凭据隔离（--user-data-dir、USERPROFILE/HOME、SSH_CONNECTION 与本地 -keyring-unavailable 标记）依赖 Antigravity 内部环境与文件存储回退机制，未来官方更新可能随时变更或失效。次要空间会将 OAuth 会话文件保存在 <space>\\home\\.gemini\\ 本地目录（受 Windows 文件权限保护而非 Windows 凭据管理器）：请确保电脑安全、切勿在公共或不信任主机上使用、切勿将 Spaces\\ 同步到公开/共享云盘，并在 U 盘使用便携版时启用加密（如 BitLocker）。Google LLC 保留条款解释、限流与封禁的唯一决定权，使用 CoGravity 不提供任何免责或防封禁保证。",
     termsSection4Title: "4. 「按现状」免责声明、维护者零责任与非关联声明",
     termsSection4Body:
-      "本项目由 Keith Li (https://www.linkedin.com/in/keithlihk/ · keithli.com) 原创创建，依据 MIT 许可证按「现状 (AS IS)」及「可用现状」提供，不附带任何明示或默示担保（MIT 许可证仅规范 CoGravity 源代码著作权，任何使用本源代码的衍生或再分发均须保留 Keith Li 的原创作者归属声明，且不授予任何第三方服务条款下的权利或豁免）。作者、维护者与贡献者「不对任何人使用或滥用本软件的方式承担任何责任」，亦不对因使用本软件引起的任何直接、间接、附带、特殊或后果性损害负责 — 包括但不限于 Antigravity 访问受限、账号标记、停用、封禁、配额或订阅损失、凭据泄露或数据丢失。您须自行承担全部风险，并在法律允许的最大范围内免除作者因您的滥用或违约产生的责任。维护者不对滥用行为提供任何支持，并保留随时修改或停止发布的权利。本项目为独立开源工具，与 Google LLC 无任何关联或背书关系。本声明不构成法律建议。",
+      "本项目由 Keith Li (https://www.linkedin.com/in/keithlihk/ · keithli.com) 原创创建，依据 MIT 许可证按「现状 (AS IS)」及「可用现状」提供，不附带任何明示或默示担保（MIT 许可证仅规范 CoGravity 源代码著作权，任何使用本源代码的衍生或再分发均须保留 Keith Li 的原创作者归属声明，且不授予任何第三方服务条款下的权利或豁免）。作者、维护者与贡献者「不对任何人使用或滥用本软件的方式承担任何责任」，亦不对因使用本软件引起的任何直接、间接、附带、特殊或后果性损害负责，包括但不限于 Antigravity 访问受限、账号标记、停用、封禁、配额或订阅损失、凭据泄露或数据丢失。您须自行承担全部风险，并在法律允许的最大范围内免除作者因您的滥用或违约产生的责任。维护者不对滥用行为提供任何支持，并保留随时修改或停止发布的权利。本项目为独立开源工具，与 Google LLC 无任何关联或背书关系。本声明不构成法律建议。",
     termsAgreeCheckboxLabel:
       "我已仔细阅读、理解并同意 CoGravity 使用条款、合理使用政策、风险披露与免责声明。我确认仅使用合法授权账号、自行承担全部风险，并绝不滥用本软件。",
     termsDeclineExitButton: "不同意并退出",
@@ -904,240 +1002,37 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
     noticeTermsSaveFailed: (err) => `无法保存条款同意记录：${err}`,
     noticeDeclinePreview:
       "浏览器预览模式下已拒绝条款。在 CoGravity.exe 中点击「不同意并退出」将立即关闭程序。",
+    errors: {
+      termsAcceptanceRequired: "创建或启动空间前，请先阅读并同意 CoGravity 使用条款与免责声明。",
+      emptySpaceName: "请为您的空间取一个名称（例如「Account 2」或「移动项目」）。",
+      duplicateSpaceName: "已有其他空间使用该名称或相同快捷方式文件名。",
+      invalidSpaceId: (detail) => `无效的空间配置：${detail}`,
+      spaceNotFound: (id) => `找不到空间「${id}」。`,
+      spaceNotRunning: "此空间当前并未运行。",
+      spaceRunningBeforeRepair: "修复前，请先关闭此空间的 Antigravity 2.0 窗口。",
+      spaceRunningBeforeSwitchAccount: "切换 Google 账号前，请先关闭此空间的 Antigravity 2.0 窗口。",
+      spaceRunningBeforeDelete: "删除前，请先关闭此空间的 Antigravity 2.0 窗口。",
+      windowFocusFailed: "无法将 Antigravity 2.0 窗口切换到前台。",
+      stopAccessDenied: (pid) =>
+        `无法关闭 Antigravity 2.0（PID ${pid}）：访问被拒绝。如果该窗口是以管理员身份启动的，请直接手动关闭。`,
+      stopTimedOut: (pid) => `无法关闭 Antigravity 2.0（PID ${pid}）：进程未在规定时间内退出。`,
+      antigravityNotFound: (detail) => `找不到 Antigravity 2.0：${detail}`,
+      invalidAntigravityExecutable: (path) =>
+        `选择的文件必须是 Google Antigravity 2.0（Antigravity.exe）：${path}`,
+      folderNotFound: (path) => `找不到文件夹：${path}`,
+      createdButShortcutFailed: (name, detail) =>
+        `已创建空间「${name}」，但创建快捷方式失败：${detail}`,
+      createdButLaunchFailed: (name, detail) =>
+        `已创建空间「${name}」，但启动 Antigravity 2.0 失败：${detail}`,
+      updatedButShortcutFailed: (name, detail) =>
+        `已更新空间「${name}」，但同步快捷方式失败：${detail}`,
+      antigravityPathSavedButShortcutFailed: (name, detail) =>
+        `已保存新的 Antigravity 2.0 路径，但刷新「${name}」的快捷方式失败：${detail}`,
+      shortcutFailed: (detail) => `快捷方式错误：${detail}`,
+      processFailed: (detail) => `进程错误：${detail}`,
+      ioFailed: (detail) => `文件 I/O 错误：${detail}`,
+      jsonFailed: (detail) => `JSON 配置错误：${detail}`,
+      taskJoinFailed: (detail) => `后台任务错误：${detail}`,
+    },
   },
 };
-
-/**
- * Translates well-known Rust backend validation/lifecycle errors into the active UI locale
- * while preserving underlying OS error details verbatim for full error transparency.
- */
-export function localizeBackendError(raw: string, lang: UiLanguage): string {
-  if (lang === "en") return raw;
-  const tw = lang === "zh-TW";
-  const normalized = raw.replace(/^Invalid space configuration:\s*/, "").trim();
-
-  if (normalized.includes("Give your Space a name")) {
-    return tw
-      ? "請為您的空間取一個名稱（例如「Account 2」或「行動專案」）。"
-      : "请为您的空间取一个名称（例如「Account 2」或「移动项目」）。";
-  }
-  if (normalized === "Space name cannot be empty.") {
-    return tw ? "空間名稱不可為空白。" : "空间名称不能为空。";
-  }
-  if (normalized.startsWith("A Space with that name")) {
-    return tw
-      ? "已有相同名稱或相同捷徑檔名的空間存在。"
-      : "已存在相同名称或相同快捷方式文件名的空间。";
-  }
-  if (normalized.startsWith("Another Space already uses that name")) {
-    return tw
-      ? "已有其他空間使用該名稱或相同捷徑檔名。"
-      : "已有其他空间使用该名称或相同快捷方式文件名。";
-  }
-  if (normalized === "This Space is not currently running.") {
-    return tw ? "此空間目前並未執行。" : "此空间当前并未运行。";
-  }
-  if (normalized === "Could not bring the Antigravity 2.0 window to the front.") {
-    return tw
-      ? "無法將 Antigravity 2.0 視窗切換到最前方。"
-      : "无法将 Antigravity 2.0 窗口切换到前台。";
-  }
-  if (normalized === "Close this Space's Antigravity 2.0 window first before repairing.") {
-    return tw
-      ? "修復前，請先關閉此空間的 Antigravity 2.0 視窗。"
-      : "修复前，请先关闭此空间的 Antigravity 2.0 窗口。";
-  }
-  if (
-    normalized ===
-    "Close this Space's Antigravity 2.0 window first before switching its Google account."
-  ) {
-    return tw
-      ? "切換 Google 帳號前，請先關閉此空間的 Antigravity 2.0 視窗。"
-      : "切换 Google 账号前，请先关闭此空间的 Antigravity 2.0 窗口。";
-  }
-  if (normalized === "Close this Space's Antigravity 2.0 window before deleting it.") {
-    return tw
-      ? "刪除前，請先關閉此空間的 Antigravity 2.0 視窗。"
-      : "删除前，请先关闭此空间的 Antigravity 2.0 窗口。";
-  }
-
-  const folderMissingMatch = /^Folder does not exist:\s*([\s\S]+)$/.exec(normalized);
-  if (folderMissingMatch) {
-    const [, folderPath] = folderMissingMatch;
-    return tw ? `找不到資料夾：${folderPath}` : `找不到文件夹：${folderPath}`;
-  }
-
-  const shortcutMatch = /^Space '(.+)' was created, but shortcut creation failed: ([\s\S]+)$/.exec(
-    normalized,
-  );
-  if (shortcutMatch) {
-    const [, name, detail] = shortcutMatch;
-    const localizedDetail = localizeBackendError(detail, lang);
-    return tw
-      ? `已建立空間「${name}」，但建立捷徑失敗：${localizedDetail}`
-      : `已创建空间「${name}」，但创建快捷方式失败：${localizedDetail}`;
-  }
-
-  const updateShortcutMatch = /^Space '(.+)' was updated, but shortcut sync failed: ([\s\S]+)$/.exec(
-    normalized,
-  );
-  if (updateShortcutMatch) {
-    const [, name, detail] = updateShortcutMatch;
-    const localizedDetail = localizeBackendError(detail, lang);
-    return tw
-      ? `已更新空間「${name}」，但同步捷徑失敗：${localizedDetail}`
-      : `已更新空间「${name}」，但同步快捷方式失败：${localizedDetail}`;
-  }
-
-  const spaceNotFoundMatch = /^Space '(.+)' was not found\.$/.exec(normalized);
-  if (spaceNotFoundMatch) {
-    const [, id] = spaceNotFoundMatch;
-    return tw ? `找不到空間「${id}」。` : `找不到空间「${id}」。`;
-  }
-
-  const agExeMissingMatch =
-    /^(?:Antigravity 2\.0 was not found:\s*)?Selected Antigravity 2\.0 executable does not exist:\s*([\s\S]+)$/.exec(
-      normalized,
-    );
-  if (agExeMissingMatch) {
-    const [, exePath] = agExeMissingMatch;
-    return tw
-      ? `所選的 Antigravity 2.0 執行檔不存在：${exePath}`
-      : `所选的 Antigravity 2.0 可执行文件不存在：${exePath}`;
-  }
-
-  if (
-    /^(?:Antigravity 2\.0 was not found:\s*)?Install Google Antigravity 2\.0\b/.test(normalized)
-  ) {
-    return tw
-      ? "找不到 Antigravity 2.0。請先安裝 Google Antigravity 2.0，或點擊「指定 Antigravity 2.0 路徑」選擇 Antigravity.exe。"
-      : "找不到 Antigravity 2.0。请先安装 Google Antigravity 2.0，或点击「指定 Antigravity 2.0 路径」选择 Antigravity.exe。";
-  }
-
-  const launchMatch =
-    /^Space '(.+)' was created, but launching Antigravity 2.0 failed: ([\s\S]+)$/.exec(normalized);
-  if (launchMatch) {
-    const [, name, detail] = launchMatch;
-    const localizedDetail = localizeBackendError(detail, lang);
-    return tw
-      ? `已建立空間「${name}」，但啟動 Antigravity 2.0 失敗：${localizedDetail}`
-      : `已创建空间「${name}」，但启动 Antigravity 2.0 失败：${localizedDetail}`;
-  }
-
-  const closeDeniedMatch =
-    /^(?:Process error:\s*)?Could not close Antigravity 2\.0 \(PID ([^)]+)\): Access denied\./.exec(
-      normalized,
-    );
-  if (closeDeniedMatch) {
-    const [, pids] = closeDeniedMatch;
-    return tw
-      ? `無法關閉 Antigravity 2.0（PID ${pids}）：權限不足。若該視窗是以系統管理員身分啟動，請直接關閉該視窗。`
-      : `无法关闭 Antigravity 2.0（PID ${pids}）：权限不足。若该窗口是以管理员身份启动的，请直接关闭该窗口。`;
-  }
-
-  const closeTimeoutMatch =
-    /^(?:Process error:\s*)?Could not close Antigravity 2\.0 \(PID ([^)]+)\): Process did not exit in time\./.exec(
-      normalized,
-    );
-  if (closeTimeoutMatch) {
-    const [, pids] = closeTimeoutMatch;
-    return tw
-      ? `無法關閉 Antigravity 2.0（PID ${pids}）：程序未在時限內結束，請再試一次或直接關閉該視窗。`
-      : `无法关闭 Antigravity 2.0（PID ${pids}）：进程未在时限内退出，请重试或直接关闭该窗口。`;
-  }
-
-  const headlessLaunchMatch = /^Could not launch Space '(.+)' from shortcut: ([\s\S]+)$/.exec(
-    normalized,
-  );
-  if (headlessLaunchMatch) {
-    const [, id, detail] = headlessLaunchMatch;
-    const localizedDetail = localizeBackendError(detail, lang);
-    return tw
-      ? `無法從捷徑啟動空間「${id}」：${localizedDetail}`
-      : `无法从快捷方式启动空间「${id}」：${localizedDetail}`;
-  }
-
-  const headlessLoadMatch = /^Could not load CoGravity spaces for shortcut '(.+)': ([\s\S]+)$/.exec(
-    normalized,
-  );
-  if (headlessLoadMatch) {
-    const [, id, detail] = headlessLoadMatch;
-    const localizedDetail = localizeBackendError(detail, lang);
-    return tw
-      ? `無法為捷徑「${id}」載入 CoGravity 空間設定：${localizedDetail}`
-      : `无法为快捷方式「${id}」加载 CoGravity 空间配置：${localizedDetail}`;
-  }
-
-  const launchFailedMatch =
-    /^(?:Process error:\s*)?Failed to launch Antigravity 2\.0 \((.+)\):\s*([\s\S]+)$/.exec(
-      normalized,
-    );
-  if (launchFailedMatch) {
-    const [, exePath, detail] = launchFailedMatch;
-    return tw
-      ? `無法啟動 Antigravity 2.0（${exePath}）：${detail}`
-      : `无法启动 Antigravity 2.0（${exePath}）：${detail}`;
-  }
-
-  const shortcutBody = normalized.replace(/^Shortcut error:\s*/, "").trim();
-  if (shortcutBody === "Could not locate Windows Desktop or Start Menu folder.") {
-    return tw
-      ? "找不到 Windows 桌面或開始功能表資料夾。"
-      : "找不到 Windows 桌面或开始菜单文件夹。";
-  }
-  const psShortcutMatch = /^Failed to invoke PowerShell for shortcut:\s*([\s\S]+)$/.exec(
-    shortcutBody,
-  );
-  if (psShortcutMatch) {
-    const [, detail] = psShortcutMatch;
-    const localizedDetail = localizeBackendError(detail, lang);
-    return tw
-      ? `無法呼叫 PowerShell 建立捷徑：${localizedDetail}`
-      : `无法调用 PowerShell 创建快捷方式：${localizedDetail}`;
-  }
-  const createShortcutAtMatch = /^Could not create shortcut at\s+([\s\S]+)$/.exec(shortcutBody);
-  if (createShortcutAtMatch) {
-    const [, targetPath] = createShortcutAtMatch;
-    return tw
-      ? `無法於下列位置建立捷徑：${targetPath}`
-      : `无法在以下位置创建快捷方式：${targetPath}`;
-  }
-  if (shortcutBody === "Shortcut command completed but no .lnk file was written.") {
-    return tw
-      ? "捷徑建立指令已完成，但未寫入 .lnk 捷徑檔。"
-      : "快捷方式命令已执行完毕，但未生成 .lnk 文件。";
-  }
-  if (/^Shortcut error:\s*/.test(normalized) && shortcutBody.length > 0) {
-    const localizedDetail = localizeBackendError(shortcutBody, lang);
-    return tw ? `捷徑錯誤：${localizedDetail}` : `快捷方式错误：${localizedDetail}`;
-  }
-
-  if (/^(?:I\/O error:\s*)?Could not locate Windows System32 rundll32\.exe\.?$/.test(normalized)) {
-    return tw
-      ? "找不到 Windows System32 rundll32.exe 系統元件。"
-      : "找不到 Windows System32 rundll32.exe 系统组件。";
-  }
-  if (/^(?:I\/O error:\s*)?Could not locate Windows explorer\.exe\.?$/.test(normalized)) {
-    return tw
-      ? "找不到 Windows explorer.exe 檔案總管。"
-      : "找不到 Windows explorer.exe 资源管理器。";
-  }
-  if (/^(?:I\/O error:\s*)?Could not locate Windows System32 powershell\.exe\.?$/.test(normalized)) {
-    return tw
-      ? "找不到 Windows System32 powershell.exe 系統元件。"
-      : "找不到 Windows System32 powershell.exe 系统组件。";
-  }
-  if (normalized === "Could not determine Windows AppData directory") {
-    return tw
-      ? "無法取得 Windows AppData 設定目錄。"
-      : "无法获取 Windows AppData 配置目录。";
-  }
-
-  if (normalized.startsWith("Please review and accept the CoGravity Terms of Use")) {
-    return tw
-      ? "建立或啟動空間前，請先閱讀並同意 CoGravity 使用條款與免責聲明。"
-      : "创建或启动空间前，请先阅读并同意 CoGravity 使用条款与免责声明。";
-  }
-
-  return raw;
-}

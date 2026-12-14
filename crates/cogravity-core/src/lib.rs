@@ -31,8 +31,8 @@ pub use config::{
     accept_current_terms, app_data_dir, create_space, generate_unique_space_id,
     has_accepted_current_terms, load_settings, normalize_ui_language, portable_dir,
     record_headless_launch_error, remove_space, save_settings, settings_path,
-    take_headless_launch_error, update_space, validate_space_id, AppSettings, SpaceConfig,
-    CURRENT_TERMS_VERSION,
+    take_headless_launch_error, update_space, validate_space_id, validate_space_update,
+    with_locked_settings_mut, AppSettings, SpaceConfig, CURRENT_TERMS_VERSION,
 };
 pub use discovery::{antigravity_fingerprint, resolve_antigravity_exe};
 pub use icon::generate_space_icon;
@@ -42,12 +42,12 @@ pub use isolation::{
 };
 pub use process::{
     focus_process_window, focus_space_window, launch_space_detached, scan_antigravity_processes,
-    scan_running_spaces, stop_space_by_id, stop_space_gracefully, terminate_orphan_space_helpers,
-    LiveSpaceMetrics, ProcessScanSnapshot,
+    scan_running_spaces, stop_space_by_id, terminate_orphan_space_helpers, LiveSpaceMetrics,
+    ProcessScanSnapshot,
 };
 pub use shortcut::{
-    create_space_shortcuts, has_space_shortcut, remove_space_shortcuts, shortcut_file_name,
-    shortcut_locations,
+    create_space_shortcuts, has_any_space_shortcut, has_space_shortcut, remove_space_shortcuts,
+    shortcut_file_name, shortcut_locations,
 };
 pub use theme::{all_themes, resolve_theme, SpaceThemePreset};
 
@@ -68,10 +68,26 @@ pub enum CoGravityError {
     Io(#[from] std::io::Error),
     #[error("JSON error: {0}")]
     Json(#[from] serde_json::Error),
+    #[error("Space name cannot be empty.")]
+    EmptySpaceName,
+    #[error("Another Space already uses that name or shortcut '{0}'.")]
+    DuplicateSpaceName(String),
+    #[error("Invalid space ID: {0}")]
+    InvalidSpaceId(String),
+    #[error("Space '{0}' was not found.")]
+    SpaceNotFound(String),
+    #[error("Folder does not exist: {0}")]
+    FolderNotFound(String),
     #[error("Invalid space configuration: {0}")]
     InvalidSpace(String),
     #[error("Antigravity 2.0 was not found: {0}")]
     AntigravityNotFound(String),
+    #[error("Selected file must be Google Antigravity 2.0 (Antigravity.exe): {0}")]
+    InvalidAntigravityExecutable(String),
+    #[error("Could not close Antigravity 2.0 (PID {pid}): Access denied. If that window was launched as Administrator, close it directly.")]
+    StopAccessDenied { pid: u32 },
+    #[error("Could not close Antigravity 2.0 (PID {pid}): Process did not exit in time.")]
+    StopTimedOut { pid: u32 },
     #[error("Process error: {0}")]
     Process(String),
     #[error("Shortcut error: {0}")]
@@ -128,39 +144,13 @@ fn resolve_windows_explorer_path() -> Result<std::path::PathBuf, CoGravityError>
     )))
 }
 
-#[cfg(windows)]
-pub(crate) fn resolve_windows_powershell_path() -> Result<std::path::PathBuf, CoGravityError> {
-    if let Some(sys_root) = std::env::var_os("SystemRoot").filter(|v| !v.is_empty()) {
-        let candidate = std::path::PathBuf::from(sys_root)
-            .join("System32")
-            .join("WindowsPowerShell")
-            .join("v1.0")
-            .join("powershell.exe");
-        if candidate.is_file() {
-            return Ok(candidate);
-        }
-    }
-    let fallback =
-        std::path::PathBuf::from(r"C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe");
-    if fallback.is_file() {
-        return Ok(fallback);
-    }
-    Err(CoGravityError::Io(std::io::Error::new(
-        std::io::ErrorKind::NotFound,
-        "Could not locate Windows System32 powershell.exe.",
-    )))
-}
-
 /// Opens an existing local directory in the host OS file manager (Windows Explorer on Windows).
 ///
 /// Rejects missing paths or non-directory files before spawning and resolves an absolute
 /// `explorer.exe` path on Windows to prevent working-directory search-path hijacking.
 pub fn open_directory_in_explorer(dir: &Path) -> Result<(), CoGravityError> {
     if !dir.is_dir() {
-        return Err(CoGravityError::InvalidSpace(format!(
-            "Folder does not exist: {}",
-            dir.display()
-        )));
+        return Err(CoGravityError::FolderNotFound(dir.display().to_string()));
     }
     #[cfg(windows)]
     {
@@ -234,10 +224,10 @@ pub(crate) fn strip_verbatim_and_normalize_slashes(path: &Path) -> String {
     }
 }
 
-/// Atomically writes UTF-8 text to `path` via a unique sibling temporary file in the same
+/// Atomically writes raw bytes to `path` via a unique sibling temporary file in the same
 /// directory, flushing data and closing the handle before renaming so existing files remain
 /// intact if writing fails on Windows.
-pub(crate) fn atomic_write_str(path: &Path, contents: &str) -> Result<(), CoGravityError> {
+pub(crate) fn atomic_write_bytes(path: &Path, bytes: &[u8]) -> Result<(), CoGravityError> {
     let parent = path
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -254,7 +244,7 @@ pub(crate) fn atomic_write_str(path: &Path, contents: &str) -> Result<(), CoGrav
 
     let write_res = (|| -> std::io::Result<()> {
         let mut file = fs::File::create(&tmp_path)?;
-        file.write_all(contents.as_bytes())?;
+        file.write_all(bytes)?;
         file.sync_data()?;
         Ok(())
     })();
@@ -270,6 +260,11 @@ pub(crate) fn atomic_write_str(path: &Path, contents: &str) -> Result<(), CoGrav
     }
 
     Ok(())
+}
+
+/// Atomically writes UTF-8 text to `path` via [`atomic_write_bytes`].
+pub(crate) fn atomic_write_str(path: &Path, contents: &str) -> Result<(), CoGravityError> {
+    atomic_write_bytes(path, contents.as_bytes())
 }
 
 /// Canonical path comparison key (case-insensitive on Windows).
@@ -393,14 +388,6 @@ mod tests {
                 explorer.is_absolute() && explorer.is_file(),
                 "expected absolute Windows explorer.exe path, got {}",
                 explorer.display()
-            );
-
-            let powershell = resolve_windows_powershell_path()
-                .expect("expected Windows System32 powershell.exe to exist");
-            assert!(
-                powershell.is_absolute() && powershell.is_file(),
-                "expected absolute Windows powershell.exe path, got {}",
-                powershell.display()
             );
         }
     }

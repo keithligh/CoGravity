@@ -6,8 +6,9 @@
 //! whenever the portable folder is moved, renamed, or copied across drives.
 
 use std::env;
-use std::fs;
+use std::fs::{self, File, OpenOptions};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use directories::{BaseDirs, UserDirs};
@@ -19,7 +20,80 @@ use crate::CoGravityError;
 
 const PORTABLE_FLAG_FILE: &str = "portable.flag";
 const SETTINGS_FILE: &str = "spaces.json";
+const SETTINGS_LOCK_FILE: &str = "spaces.json.lock";
 const HEADLESS_ERROR_FILE: &str = "last-launch-error.txt";
+
+static IN_PROCESS_SETTINGS_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+
+struct SettingsFileLock {
+    file: File,
+}
+
+impl SettingsFileLock {
+    fn acquire(lock_path: &Path) -> Result<Self, CoGravityError> {
+        if let Some(parent) = lock_path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let file = OpenOptions::new()
+            .create(true)
+            .read(true)
+            .write(true)
+            .truncate(false)
+            .open(lock_path)?;
+
+        #[cfg(windows)]
+        {
+            use std::os::windows::io::AsRawHandle;
+            use windows::Win32::Foundation::HANDLE;
+            use windows::Win32::Storage::FileSystem::{LockFileEx, LOCKFILE_EXCLUSIVE_LOCK};
+            use windows::Win32::System::IO::OVERLAPPED;
+
+            let mut overlapped = OVERLAPPED::default();
+            unsafe {
+                LockFileEx(
+                    HANDLE(file.as_raw_handle()),
+                    LOCKFILE_EXCLUSIVE_LOCK,
+                    0,
+                    1,
+                    0,
+                    &mut overlapped,
+                )
+            }
+            .map_err(|e| {
+                CoGravityError::Io(std::io::Error::other(format!(
+                    "Could not acquire settings lock {}: {e}",
+                    lock_path.display()
+                )))
+            })?;
+        }
+
+        Ok(Self { file })
+    }
+}
+
+impl Drop for SettingsFileLock {
+    fn drop(&mut self) {
+        #[cfg(windows)]
+        {
+            use std::os::windows::io::AsRawHandle;
+            use windows::Win32::Foundation::HANDLE;
+            use windows::Win32::Storage::FileSystem::UnlockFileEx;
+            use windows::Win32::System::IO::OVERLAPPED;
+
+            let mut overlapped = OVERLAPPED::default();
+            unsafe {
+                let _ = UnlockFileEx(
+                    HANDLE(self.file.as_raw_handle()),
+                    0,
+                    1,
+                    0,
+                    &mut overlapped,
+                );
+            }
+        }
+        let _ = &self.file;
+    }
+}
 
 /// Current version of CoGravity's built-in Terms of Use, Fair Use Policy & Legal Disclaimer.
 /// Users whose `spaces.json` lacks this version (or holds a lower version) must explicitly
@@ -84,6 +158,9 @@ fn mark_current_terms_accepted(settings: &mut AppSettings) {
 }
 
 /// Records affirmative acceptance of `CURRENT_TERMS_VERSION` with a Unix timestamp and persists `spaces.json`.
+///
+/// Callers must invoke this inside [`with_locked_settings_mut`] to preserve cross-process
+/// read-modify-write serialization on `spaces.json`.
 pub fn accept_current_terms(settings: &mut AppSettings) -> Result<PathBuf, CoGravityError> {
     mark_current_terms_accepted(settings);
     save_settings(settings)
@@ -180,12 +257,11 @@ pub(crate) fn resolve_portable_spaces_root(
     saved_spaces_root.to_path_buf()
 }
 
-pub fn load_settings() -> Result<AppSettings, CoGravityError> {
-    let path = settings_path()?;
+fn load_settings_from_path(path: &Path) -> Result<AppSettings, CoGravityError> {
     if !path.exists() {
         return Ok(AppSettings::default());
     }
-    let raw = fs::read_to_string(&path)?;
+    let raw = fs::read_to_string(path)?;
     let mut settings: AppSettings = serde_json::from_str(&raw)?;
     settings.ui_language = normalize_ui_language(&settings.ui_language).to_string();
     if let Some(p_dir) = portable_dir() {
@@ -194,14 +270,61 @@ pub fn load_settings() -> Result<AppSettings, CoGravityError> {
     Ok(settings)
 }
 
-pub fn save_settings(settings: &AppSettings) -> Result<PathBuf, CoGravityError> {
-    let path = settings_path()?;
+fn save_settings_to_path(path: &Path, settings: &AppSettings) -> Result<PathBuf, CoGravityError> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
     let serialized = serde_json::to_string_pretty(settings)?;
-    crate::atomic_write_str(&path, &serialized)?;
-    Ok(path)
+    crate::atomic_write_str(path, &serialized)?;
+    Ok(path.to_path_buf())
+}
+
+pub fn load_settings() -> Result<AppSettings, CoGravityError> {
+    let path = settings_path()?;
+    load_settings_from_path(&path)
+}
+
+pub fn save_settings(settings: &AppSettings) -> Result<PathBuf, CoGravityError> {
+    let path = settings_path()?;
+    save_settings_to_path(&path, settings)
+}
+
+fn with_locked_settings_at_path_mut<T, E, F>(
+    path: &Path,
+    lock_path: &Path,
+    mutator: F,
+) -> Result<T, E>
+where
+    E: From<CoGravityError>,
+    F: FnOnce(&mut AppSettings) -> Result<(T, bool), E>,
+{
+    let mutex = IN_PROCESS_SETTINGS_LOCK.get_or_init(|| Mutex::new(()));
+    let _in_proc_guard = mutex.lock().unwrap_or_else(|e| e.into_inner());
+    let _file_lock = SettingsFileLock::acquire(lock_path)?;
+
+    let mut settings = load_settings_from_path(path)?;
+    let (result, should_save) = mutator(&mut settings)?;
+    if should_save {
+        save_settings_to_path(path, &settings)?;
+    }
+    Ok(result)
+}
+
+/// Executes a read-modify-write transaction on `spaces.json` under both an in-process mutex
+/// and an exclusive Windows OS file lock (`spaces.json.lock` via `LockFileEx`), preventing
+/// concurrent IPC commands and headless `--launch` processes from clobbering each other.
+///
+/// The closure returns `(value, should_save)`. When `should_save` is `true`, the updated
+/// settings are atomically persisted to `spaces.json` before releasing the lock.
+pub fn with_locked_settings_mut<T, E, F>(mutator: F) -> Result<T, E>
+where
+    E: From<CoGravityError>,
+    F: FnOnce(&mut AppSettings) -> Result<(T, bool), E>,
+{
+    let dir = app_data_dir()?;
+    let path = dir.join(SETTINGS_FILE);
+    let lock_path = dir.join(SETTINGS_LOCK_FILE);
+    with_locked_settings_at_path_mut(&path, &lock_path, mutator)
 }
 
 pub fn record_headless_launch_error(message: &str) {
@@ -221,13 +344,13 @@ pub fn take_headless_launch_error() -> Option<String> {
 pub fn validate_space_id(id: &str) -> Result<(), CoGravityError> {
     let bytes = id.as_bytes();
     if bytes.is_empty() || bytes.len() > 48 {
-        return Err(CoGravityError::InvalidSpace(format!(
+        return Err(CoGravityError::InvalidSpaceId(format!(
             "Space ID '{id}' must be between 1 and 48 characters"
         )));
     }
     let first = bytes[0];
     if !first.is_ascii_lowercase() && !first.is_ascii_digit() {
-        return Err(CoGravityError::InvalidSpace(format!(
+        return Err(CoGravityError::InvalidSpaceId(format!(
             "Space ID '{id}' must start with a lowercase letter or digit"
         )));
     }
@@ -235,7 +358,7 @@ pub fn validate_space_id(id: &str) -> Result<(), CoGravityError> {
         .iter()
         .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || *b == b'-' || *b == b'_')
     {
-        return Err(CoGravityError::InvalidSpace(format!(
+        return Err(CoGravityError::InvalidSpaceId(format!(
             "Space ID '{id}' contains unsupported characters"
         )));
     }
@@ -287,6 +410,10 @@ pub fn generate_unique_space_id(display_name: &str, existing: &[SpaceConfig]) ->
     }
 }
 
+/// Creates a new Space entry and persists `spaces.json`.
+///
+/// Callers must invoke this inside [`with_locked_settings_mut`] to preserve cross-process
+/// read-modify-write serialization on `spaces.json`.
 pub fn create_space(
     settings: &mut AppSettings,
     name: String,
@@ -296,18 +423,14 @@ pub fn create_space(
 ) -> Result<SpaceConfig, CoGravityError> {
     let trimmed_name = name.trim().to_string();
     if trimmed_name.is_empty() {
-        return Err(CoGravityError::InvalidSpace(
-            "Give your Space a name (for example, 'Account 2' or 'Mobile App').".to_string(),
-        ));
+        return Err(CoGravityError::EmptySpaceName);
     }
     let target_shortcut = shortcut_file_name(&trimmed_name);
     if settings.spaces.iter().any(|s| {
         s.name.eq_ignore_ascii_case(&trimmed_name)
             || shortcut_file_name(&s.name).eq_ignore_ascii_case(&target_shortcut)
     }) {
-        return Err(CoGravityError::InvalidSpace(format!(
-            "A Space with that name (or shortcut '{target_shortcut}') already exists."
-        )));
+        return Err(CoGravityError::DuplicateSpaceName(target_shortcut));
     }
 
     let id = generate_unique_space_id(&trimmed_name, &settings.spaces);
@@ -329,6 +452,35 @@ pub fn create_space(
     Ok(space)
 }
 
+/// Validates that an existing Space `id` can be updated to `new_name` without colliding
+/// with another Space's display name or sanitized shortcut filename, returning the trimmed name.
+pub fn validate_space_update(
+    settings: &AppSettings,
+    id: &str,
+    new_name: &str,
+) -> Result<String, CoGravityError> {
+    let trimmed_name = new_name.trim().to_string();
+    if trimmed_name.is_empty() {
+        return Err(CoGravityError::EmptySpaceName);
+    }
+    let target_shortcut = shortcut_file_name(&trimmed_name);
+    if settings.spaces.iter().any(|s| {
+        s.id != id
+            && (s.name.eq_ignore_ascii_case(&trimmed_name)
+                || shortcut_file_name(&s.name).eq_ignore_ascii_case(&target_shortcut))
+    }) {
+        return Err(CoGravityError::DuplicateSpaceName(target_shortcut));
+    }
+    if !settings.spaces.iter().any(|s| s.id == id) {
+        return Err(CoGravityError::SpaceNotFound(id.to_string()));
+    }
+    Ok(trimmed_name)
+}
+
+/// Updates an existing Space's configuration and persists `spaces.json`.
+///
+/// Callers must invoke this inside [`with_locked_settings_mut`] to preserve cross-process
+/// read-modify-write serialization on `spaces.json`.
 pub fn update_space(
     settings: &mut AppSettings,
     id: &str,
@@ -337,29 +489,14 @@ pub fn update_space(
     share_skills_and_plugins: bool,
     has_desktop_shortcut: bool,
 ) -> Result<(String, SpaceConfig), CoGravityError> {
-    let trimmed_name = new_name.trim().to_string();
-    if trimmed_name.is_empty() {
-        return Err(CoGravityError::InvalidSpace(
-            "Space name cannot be empty.".to_string(),
-        ));
-    }
-    let target_shortcut = shortcut_file_name(&trimmed_name);
-    if settings.spaces.iter().any(|s| {
-        s.id != id
-            && (s.name.eq_ignore_ascii_case(&trimmed_name)
-                || shortcut_file_name(&s.name).eq_ignore_ascii_case(&target_shortcut))
-    }) {
-        return Err(CoGravityError::InvalidSpace(format!(
-            "Another Space already uses that name or shortcut '{target_shortcut}'."
-        )));
-    }
+    let trimmed_name = validate_space_update(settings, id, &new_name)?;
 
     let resolved_theme = resolve_theme(&theme_id);
     let space = settings
         .spaces
         .iter_mut()
         .find(|s| s.id == id)
-        .ok_or_else(|| CoGravityError::InvalidSpace(format!("Space '{id}' was not found.")))?;
+        .ok_or_else(|| CoGravityError::SpaceNotFound(id.to_string()))?;
 
     let previous_name = space.name.clone();
     space.name = trimmed_name;
@@ -372,12 +509,16 @@ pub fn update_space(
     Ok((previous_name, updated))
 }
 
+/// Removes an existing Space entry from `settings` and persists `spaces.json`.
+///
+/// Callers must invoke this inside [`with_locked_settings_mut`] to preserve cross-process
+/// read-modify-write serialization on `spaces.json`.
 pub fn remove_space(settings: &mut AppSettings, id: &str) -> Result<SpaceConfig, CoGravityError> {
     let idx = settings
         .spaces
         .iter()
         .position(|s| s.id == id)
-        .ok_or_else(|| CoGravityError::InvalidSpace(format!("Space '{id}' was not found.")))?;
+        .ok_or_else(|| CoGravityError::SpaceNotFound(id.to_string()))?;
     let removed = settings.spaces.remove(idx);
     save_settings(settings)?;
     Ok(removed)
@@ -390,13 +531,13 @@ mod tests {
     #[test]
     fn generates_clean_unique_space_ids_from_vibe_names() {
         let mut existing = Vec::new();
-        let id1 = generate_unique_space_id("Account 2 — Mobile App", &existing);
+        let id1 = generate_unique_space_id("Account 2 - Mobile App", &existing);
         assert_eq!(id1, "account-2-mobile-app");
         assert!(validate_space_id(&id1).is_ok());
 
         existing.push(SpaceConfig {
             id: id1,
-            name: "Account 2 — Mobile App".to_string(),
+            name: "Account 2 - Mobile App".to_string(),
             theme_id: "indigo".to_string(),
             share_skills_and_plugins: true,
             has_desktop_shortcut: true,
@@ -404,7 +545,7 @@ mod tests {
             created_at_epoch_s: 0,
         });
 
-        let id2 = generate_unique_space_id("Account 2 — Mobile App", &existing);
+        let id2 = generate_unique_space_id("Account 2 - Mobile App", &existing);
         assert_eq!(id2, "account-2-mobile-app-2");
 
         let unicode_only = generate_unique_space_id("🚀✨", &existing);
@@ -489,5 +630,64 @@ mod tests {
         assert_eq!(decoded.accepted_terms_version, CURRENT_TERMS_VERSION);
         assert_eq!(decoded.accepted_terms_at_epoch_s, accepted.accepted_terms_at_epoch_s);
         assert!(has_accepted_current_terms(&decoded));
+    }
+
+    #[test]
+    fn serializes_concurrent_settings_mutations_without_lost_updates() {
+        let base = std::env::temp_dir().join(format!("cogravity_lock_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).expect("create temp lock dir");
+        let cfg_path = base.join(SETTINGS_FILE);
+        let lock_path = base.join(SETTINGS_LOCK_FILE);
+
+        let mut handles = Vec::new();
+        for idx in 0..8usize {
+            let p = cfg_path.clone();
+            let lp = lock_path.clone();
+            handles.push(std::thread::spawn(move || {
+                with_locked_settings_at_path_mut::<(), CoGravityError, _>(&p, &lp, |settings| {
+                    if idx % 2 == 0 {
+                        let space_idx = idx / 2 + 1;
+                        let name = format!("Worker Space {space_idx}");
+                        let id = generate_unique_space_id(&name, &settings.spaces);
+                        settings.spaces.push(SpaceConfig {
+                            id,
+                            name,
+                            theme_id: "indigo".to_string(),
+                            share_skills_and_plugins: true,
+                            has_desktop_shortcut: true,
+                            last_healed_fingerprint: None,
+                            created_at_epoch_s: 1,
+                        });
+                    } else {
+                        settings.ui_language = if idx % 4 == 1 {
+                            "zh-TW".to_string()
+                        } else {
+                            "zh-CN".to_string()
+                        };
+                    }
+                    Ok(((), true))
+                })
+                .expect("locked settings mutation must succeed");
+            }));
+        }
+
+        for h in handles {
+            h.join().expect("worker thread panicked");
+        }
+
+        let final_settings = load_settings_from_path(&cfg_path).expect("reload settings");
+        assert_eq!(
+            final_settings.spaces.len(),
+            4,
+            "all 4 concurrent Space additions must survive without clobbering"
+        );
+        assert!(
+            final_settings.ui_language == "zh-TW" || final_settings.ui_language == "zh-CN",
+            "language mutation must survive alongside Space writes, got {}",
+            final_settings.ui_language
+        );
+
+        let _ = fs::remove_dir_all(&base);
     }
 }

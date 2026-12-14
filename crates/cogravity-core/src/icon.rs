@@ -484,20 +484,6 @@ pub fn generate_space_icon(
     let target_name = format!("space-{slug}.ico");
     let target_path = space_root.join(&target_name);
 
-    // Clean older space-*.ico variants so theme changes defeat Windows Explorer IconCache.db.
-    if let Ok(entries) = fs::read_dir(space_root) {
-        for entry in entries.flatten() {
-            let name = entry.file_name();
-            let name_str = name.to_string_lossy();
-            if name_str.starts_with("space-")
-                && name_str.ends_with(".ico")
-                && name_str != target_name
-            {
-                let _ = fs::remove_file(entry.path());
-            }
-        }
-    }
-
     let accent = parse_hex_rgb(badge_hex);
     let unpacked_ico = antigravity_exe
         .parent()
@@ -525,7 +511,23 @@ pub fn generate_space_icon(
     }
 
     let encoded = encode_ico(&frames);
-    fs::write(&target_path, encoded)?;
+    crate::atomic_write_bytes(&target_path, &encoded)?;
+
+    // Clean older space-*.ico variants only after the new icon is safely persisted so
+    // theme changes defeat Windows Explorer IconCache.db without leaving zero icons on failure.
+    if let Ok(entries) = fs::read_dir(space_root) {
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let name_str = name.to_string_lossy();
+            if name_str.starts_with("space-")
+                && name_str.ends_with(".ico")
+                && name_str != target_name
+            {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
+    }
+
     Ok(target_path)
 }
 
