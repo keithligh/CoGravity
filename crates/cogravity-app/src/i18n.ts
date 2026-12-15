@@ -404,7 +404,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
       "Every Space gets a color-badged Desktop and Start Menu shortcut matching its window tint. Double-clicking opens that Antigravity 2.0 window directly and exits CoGravity immediately.",
     guideItem3Title: "Shared Skills & Clean Updates",
     guideItem3Body:
-      "Spaces can safely reuse your installed skills, plugins, and permission presets while keeping projects and chats isolated, and automatically clear stale caches after Antigravity updates. Because all Spaces share one Antigravity.exe installation, clicking Restart to Update closes every open Antigravity window: finish active agent turns and close open Spaces before updating in Primary.",
+      "Spaces can safely reuse your installed skills, plugins, and permission presets while keeping projects and chats isolated, and automatically clear stale caches after Antigravity updates. Clicking Restart to Update only closes that window at first while other open Spaces stay visible for ~10s before Google's updater force-kills them via Stop-Process to overwrite Antigravity.exe: finish active agent turns and manually close open Spaces before updating in Primary.",
     metaVersionLabel: "Version",
     metaModeLabel: "Run Mode",
     metaModePortable: "Portable (self-contained folder)",
@@ -666,7 +666,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
       "每個空間都會產生對應色標的桌面與開始功能表捷徑。雙擊即可直接啟動該 Antigravity 2.0 視窗並立即結束 CoGravity。",
     guideItem3Title: "共用技能預設與更新後自動清理",
     guideItem3Body:
-      "空間可安全共用您已安裝的技能、外掛與權限預設，並保持專案與對話獨立，在 Antigravity 更新後也會自動清除過期快取。由於所有空間共用同一個 Antigravity.exe 主程式，點擊「Restart to Update」會一併關閉所有開啟中的 Antigravity 視窗：更新前請先讓執行中的 Agent 任務完成並關閉各空間視窗，再由主程式執行更新。",
+      "空間可安全共用您已安裝的技能、外掛與權限預設，並保持專案與對話獨立，在 Antigravity 更新後也會自動清除過期快取。點擊「Restart to Update」當下只會先關閉該視窗，其他空間會維持開啟約 10 秒後才被 Google 更新程式透過 Stop-Process 背景強制關閉以替換 Antigravity.exe：更新前請先讓執行中的 Agent 任務完成並手動關閉各空間視窗，再由主程式執行更新。",
     metaVersionLabel: "版本",
     metaModeLabel: "運作模式",
     metaModePortable: "可攜版（資料夾獨立封裝）",
@@ -922,7 +922,7 @@ export const MESSAGES: Record<UiLanguage, UiMessages> = {
       "每个空间都会生成带有对应色标的桌面和开始菜单快捷方式。双击即可直接打开该 Antigravity 2.0 窗口并立即退出 CoGravity。",
     guideItem3Title: "共享技能预设与更新后自动清理",
     guideItem3Body:
-      "空间可安全复用您已安装的技能、插件和权限预设，同时保持项目与对话隔离，在 Antigravity 更新后还会自动清理过期缓存。由于所有空间共用同一个 Antigravity.exe 主程序，点击「Restart to Update」会一并关闭所有打开的 Antigravity 窗口：更新前请先等待运行中的 Agent 任务完成并关闭各空间窗口，再由主程序执行更新。",
+      "空间可安全复用您已安装的技能、插件和权限预设，同时保持项目与对话隔离，在 Antigravity 更新后还会自动清理过期缓存。点击「Restart to Update」最初只会关闭当前窗口，其他空间会保持打开约 10 秒后才被 Google 更新程序通过 Stop-Process 后台强行终止以替换 Antigravity.exe：更新前请先等待运行中的 Agent 任务完成并手动关闭各空间窗口，再由主程序执行更新。",
     metaVersionLabel: "版本",
     metaModeLabel: "运行模式",
     metaModePortable: "便携版（独立文件夹）",
