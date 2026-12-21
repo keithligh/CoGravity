@@ -223,11 +223,12 @@ test("typed CommandError codes stay 1:1 with Rust error.rs and preserve details 
   assert.equal(fromJsonString.pid, 777);
 });
 
-test("UI files, security policy, and release workflow contain zero em-dashes or en-dashes", () => {
+test("UI files, security policy, changelog, and release workflow contain zero em-dashes or en-dashes", () => {
   const checkedPaths = [
     "crates/cogravity-app/index.html",
     "crates/cogravity-app/src/i18n.ts",
     "SECURITY.md",
+    "CHANGELOG.md",
     ".github/workflows/release.yml",
   ];
   for (const rel of checkedPaths) {
@@ -253,4 +254,42 @@ test("all CSS class selectors in styles.css are referenced by TSX/HTML sources",
 
   const missing = uniqueClasses.filter((cls) => !allMarkup.includes(cls));
   assert.deepEqual(missing, [], `Found orphaned CSS classes not referenced in TSX/HTML: ${missing.join(", ")}`);
+});
+
+test("CHANGELOG.md defines non-empty release notes for the active version and release.yml wires body_path", () => {
+  const pkg = JSON.parse(readUtf8("crates/cogravity-app/package.json")) as { version: string };
+  const changelog = readUtf8("CHANGELOG.md");
+  const escapedVersion = pkg.version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const sectionRegex = new RegExp(
+    `^##\\s+v${escapedVersion}(?::\\s*([^\\r\\n]+))?\\r?\\n([\\s\\S]*?)(?=^##\\s+v\\d+\\.\\d+\\.\\d+|(?![\\s\\S]))`,
+    "m",
+  );
+  const match = sectionRegex.exec(changelog);
+  assert.ok(match, `CHANGELOG.md must contain a '## v${pkg.version}' section`);
+  assert.ok(
+    /^-\s+/m.test(match[2].trim()),
+    `CHANGELOG.md section for v${pkg.version} must include non-empty bullet release notes`,
+  );
+
+  const releaseYml = readUtf8(".github/workflows/release.yml");
+  assert.ok(
+    releaseYml.includes("CHANGELOG.md") &&
+      releaseYml.includes("CoGravity-Release-Notes") &&
+      releaseYml.includes("body_path: release-notes/release-notes.md"),
+    "release.yml must extract CHANGELOG.md notes into CoGravity-Release-Notes and wire body_path",
+  );
+  assert.ok(
+    !/^\s*body:\s*\|/m.test(releaseYml),
+    "release.yml must not hardcode a static body: block that omits CHANGELOG.md release notes",
+  );
+
+  const usesMatches = [...releaseYml.matchAll(/^\s*uses:\s*([^\s#]+)/gm)].map((m) => m[1]);
+  assert.ok(usesMatches.length >= 7, "release.yml must declare pinned GitHub Actions");
+  for (const actionRef of usesMatches) {
+    assert.match(
+      actionRef,
+      /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[0-9a-f]{40}$/,
+      `GitHub Action '${actionRef}' must be pinned to an immutable 40-char commit SHA`,
+    );
+  }
 });

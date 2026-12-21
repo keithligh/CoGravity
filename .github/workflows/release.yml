@@ -94,12 +94,63 @@ jobs:
           $assetCount = @(Get-ChildItem -LiteralPath $releaseStage -File).Count
           if ($assetCount -ne 3) { throw "Expected 3 staged Windows release assets, found $assetCount" }
 
+      - name: Generate release notes from CHANGELOG.md
+        shell: pwsh
+        run: |
+          $version = (Get-Content -LiteralPath "crates/cogravity-app/src-tauri/tauri.conf.json" -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF -like "refs/tags/v*" -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Tag '$($env:GITHUB_REF_NAME)' does not match tauri.conf.json version 'v$version'."
+          }
+          $changelog = Get-Content -LiteralPath "CHANGELOG.md" -Raw -Encoding UTF8
+          $escaped = [regex]::Escape($version)
+          $pattern = "(?m)^##\s+v$escaped(?::\s*([^\r\n]+))?\r?\n([\s\S]*?)(?=^##\s+v\d+\.\d+\.\d+|\z)"
+          $match = [regex]::Match($changelog, $pattern)
+          if (-not $match.Success) {
+            throw "CHANGELOG.md is missing a '## v$version' section."
+          }
+          $subtitle = $match.Groups[1].Value.Trim()
+          $notesBody = $match.Groups[2].Value.Trim()
+          if (-not ($notesBody -match "(?m)^-\s+")) {
+            throw "CHANGELOG.md section '## v$version' must contain at least one bullet item."
+          }
+          $heading = if ($subtitle) { "### What's Changed in v$version ($subtitle)" } else { "### What's Changed in v$version" }
+          $footerTemplate = @'
+          ### Which File Should I Download? (Windows x64)
+
+          | Download | Best For | Where Data Lives |
+          | :--- | :--- | :--- |
+          | **`CoGravity___VERSION___x64-portable.zip`** | Zero-install portable folder (extract `CoGravity-Portable\` anywhere and run `CoGravity.exe`) | Inside `CoGravity-Portable\` (`spaces.json`, `Spaces\`, `WebView2\`) |
+          | **`CoGravity___VERSION___x64-setup.exe`** | Standard Windows installation (recommended for most users) | `%APPDATA%\CoGravity\` and `%USERPROFILE%\.cogravity\spaces\` |
+          | **`CoGravity___VERSION___x64_en-US.msi`** | Standard Windows Installer (`.msi`) package | `%APPDATA%\CoGravity\` and `%USERPROFILE%\.cogravity\spaces\` |
+
+          > **Windows SmartScreen Note:** CoGravity is free, open-source MIT software without a paid commercial EV signing certificate. If Windows Defender SmartScreen shows *"Windows protected your PC"* on first launch, click **More info** -> **Run anyway**.
+
+          > **Terms of Use, Fair Use & Legal Disclaimer ("AS IS"):** Installing or running CoGravity requires reviewing and accepting the built-in Terms of Use, Fair Use Policy, Risk Disclosure, and Legal Disclaimer (`TERMS_AND_DISCLAIMER.txt`). CoGravity is strictly for legitimate, authorized single-user accounts; abuse (such as free-tier quota farming or multi-user account sharing) is **strictly forbidden**. Provided **"AS IS"** without warranty under the MIT License; authors and maintainers are not responsible or liable for how anyone uses this software or for any account actions or damages. Independent project; not affiliated with Google LLC.
+
+          ---
+          '@
+          $footer = $footerTemplate.Replace('__VERSION__', $version)
+          $releaseNotes = "$heading`n`n$notesBody`n`n---`n`n$footer`n"
+          New-Item -ItemType Directory -Force -Path "target/release" | Out-Null
+          $notesPath = Join-Path (Get-Location) "target/release/release-notes.md"
+          [System.IO.File]::WriteAllText($notesPath, $releaseNotes, [System.Text.UTF8Encoding]::new($false))
+          if (!(Test-Path -LiteralPath $notesPath) -or (Get-Item -LiteralPath $notesPath).Length -eq 0) {
+            throw "Generated release notes file is missing or empty: $notesPath"
+          }
+
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: CoGravity-Windows-x64
           if-no-files-found: error
           path: target/release/release-assets/*
+
+      - name: Upload generated release notes
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: CoGravity-Release-Notes
+          if-no-files-found: error
+          path: target/release/release-notes.md
 
   # Isolate `contents: write` strictly to tag-gated release publishing so build/test steps
   # never execute with repository or release write privileges.
@@ -116,35 +167,32 @@ jobs:
           name: CoGravity-Windows-x64
           path: release-assets
 
-      - name: Verify staged release assets
+      - name: Download generated release notes
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: CoGravity-Release-Notes
+          path: release-notes
+
+      - name: Verify staged release assets and release notes
         shell: bash
         run: |
-          ls -la release-assets
+          ls -la release-assets release-notes
           count="$(find release-assets -maxdepth 1 -type f | wc -l)"
           if [ "$count" -ne 3 ]; then
             echo "Expected 3 release assets, found $count"
             exit 1
           fi
+          if [ ! -s release-notes/release-notes.md ] || ! grep -q "^### What's Changed in v" release-notes/release-notes.md; then
+            echo "Generated release-notes.md is missing or lacks What's Changed heading"
+            exit 1
+          fi
 
       # Publish Portable ZIP, NSIS setup installer, and MSI installer on `v*` tags
-      # with a Vibe-Coder-friendly download guide above GitHub's generated changelog.
+      # with CHANGELOG.md release notes and the Windows download guide above GitHub's compare link.
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           name: CoGravity ${{ github.ref_name }} | Parallel Account Spaces for Google Antigravity 2.0
+          body_path: release-notes/release-notes.md
           generate_release_notes: true
-          body: |
-            ### Which File Should I Download? (Windows x64)
-
-            | Download | Best For | Where Data Lives |
-            | :--- | :--- | :--- |
-            | **`CoGravity_*_x64-portable.zip`** | Zero-install portable folder (extract `CoGravity-Portable\` anywhere and run `CoGravity.exe`) | Inside `CoGravity-Portable\` (`spaces.json`, `Spaces\`, `WebView2\`) |
-            | **`CoGravity_*_x64-setup.exe`** | Standard Windows installation (recommended for most users) | `%APPDATA%\CoGravity\` and `%USERPROFILE%\.cogravity\spaces\` |
-            | **`CoGravity_*_x64_en-US.msi`** | Standard Windows Installer (`.msi`) package | `%APPDATA%\CoGravity\` and `%USERPROFILE%\.cogravity\spaces\` |
-
-            > **Windows SmartScreen Note:** CoGravity is free, open-source MIT software without a paid commercial EV signing certificate. If Windows Defender SmartScreen shows *"Windows protected your PC"* on first launch, click **More info** -> **Run anyway**.
-
-            > **Terms of Use, Fair Use & Legal Disclaimer ("AS IS"):** Installing or running CoGravity requires reviewing and accepting the built-in Terms of Use, Fair Use Policy, Risk Disclosure, and Legal Disclaimer (`TERMS_AND_DISCLAIMER.txt`). CoGravity is strictly for legitimate, authorized single-user accounts; abuse (such as free-tier quota farming or multi-user account sharing) is **strictly forbidden**. Provided **"AS IS"** without warranty under the MIT License; authors and maintainers are not responsible or liable for how anyone uses this software or for any account actions or damages. Independent project; not affiliated with Google LLC.
-
-            ---
           files: release-assets/*
