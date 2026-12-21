@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.1.9: In-App Multi-Instance Update Guidance & Documentation Alignment
+
+- **In-App & Trilingual Multi-Instance Antigravity Update Guidance (`i18n.ts` & FAQ):** Added clear trilingual guidance (`EN · 繁 · 简`) in the **Help** (`How CoGravity Works`) modal and README FAQs explaining Google Antigravity 2.0's Windows update sequence across parallel Spaces: clicking **Restart to Update** in Primary immediately closes only Primary while sibling Space windows remain visibly open for ~10 to 12 seconds before Google's NSIS updater runs PowerShell `Stop-Process` (`TerminateProcess`) in the background to force-kill remaining `Antigravity.exe` and `language_server.exe` processes, overwrite binaries, and relaunch Primary (recommending finishing active agent turns and manually closing open Spaces beforehand for graceful exit).
+- **Platform Knowledge, Rustdoc & Build Prerequisite Precision:** Recorded bytecode-verified Antigravity `v2.40.0` to `v2.40.1` NSIS updater mechanics and best-effort launch recovery (`clean_stale_locks` on every stopped-Space launch vs `last_healed_fingerprint`-gated `purge_cache_dirs` with manual **Clear Cache & Locks** fallback) in `docs/SYSTEM_KNOWLEDGE.md` Entry 14, qualified normalized-path self-execution checks and crate module Rustdoc headers across `cogravity-core`, aligned trilingual READMEs, `SECURITY.md`, and `CONTRIBUTING.md` with zero em/en-dashes, and specified the exact `Node.js 22.6.0+` prerequisite required by `npm test` (`--experimental-strip-types`).
+
 ## v0.1.8: Native Win32 COM Shortcuts, Cross-Process Locking, Typed IPC & Craft Hardening
 
 - **Native Win32 COM `.lnk` Shortcuts & Strict Executable Validation:** Replaced `powershell.exe` `WScript.Shell` child processes with pure-Rust Win32 COM `IShellLinkW` + `IPersistFile` (`ComGuard` supporting STA and MTA threads cleanly), normalized all Unicode whitespace in shortcut filenames (including `\u3000`), tightened `has_space_shortcut` / `has_any_space_shortcut` live disk detection, updated `SECURITY.md`, enforced strict `Antigravity.exe` validation rejecting self-execution, and made badged `.ico` writes atomic prior to stale-sibling cleanup.

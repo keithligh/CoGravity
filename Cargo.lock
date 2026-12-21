@@ -329,7 +329,7 @@ dependencies = [
 
 [[package]]
 name = "cogravity-app"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "cogravity-core",
  "serde",
@@ -341,7 +341,7 @@ dependencies = [
 
 [[package]]
 name = "cogravity-core"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "directories",
  "junction",
