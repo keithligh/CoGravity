@@ -263,7 +263,7 @@ flowchart LR
 
 ## 在 Windows 本地编译
 
-环境要求：[Rust](https://rustup.rs/)（MSVC 工具链）和 [Node.js 22.6.0+](https://nodejs.org/)。
+环境要求：[Rust](https://rustup.rs/)（MSVC 工具链）和 [Node.js 26.15.1 LTS](https://nodejs.org/)（推荐版本，最低需 `22.18.0+`）。
 
 ```powershell
 # 1. 运行完整工作区 Rust 单元测试（cogravity-core + cogravity-app）

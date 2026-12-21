@@ -223,10 +223,14 @@ test("typed CommandError codes stay 1:1 with Rust error.rs and preserve details 
   assert.equal(fromJsonString.pid, 777);
 });
 
-test("UI files, security policy, changelog, and release workflow contain zero em-dashes or en-dashes", () => {
+test("UI files, docs, security policy, changelog, and release workflow contain zero em-dashes or en-dashes", () => {
   const checkedPaths = [
     "crates/cogravity-app/index.html",
     "crates/cogravity-app/src/i18n.ts",
+    "CONTRIBUTING.md",
+    "README.md",
+    "README.zh-TW.md",
+    "README.zh-CN.md",
     "SECURITY.md",
     "CHANGELOG.md",
     ".github/workflows/release.yml",
@@ -256,8 +260,16 @@ test("all CSS class selectors in styles.css are referenced by TSX/HTML sources",
   assert.deepEqual(missing, [], `Found orphaned CSS classes not referenced in TSX/HTML: ${missing.join(", ")}`);
 });
 
-test("CHANGELOG.md defines non-empty release notes for the active version and release.yml wires body_path", () => {
-  const pkg = JSON.parse(readUtf8("crates/cogravity-app/package.json")) as { version: string };
+test("CHANGELOG.md release notes, Node.js 26 LTS CI pin, and unflagged node --test contracts hold", () => {
+  const pkg = JSON.parse(readUtf8("crates/cogravity-app/package.json")) as {
+    version: string;
+    scripts: { test: string };
+  };
+  assert.equal(
+    pkg.scripts.test,
+    "node --test tests/contracts.test.ts",
+    "package.json test script must use unflagged native TypeScript execution",
+  );
   const changelog = readUtf8("CHANGELOG.md");
   const escapedVersion = pkg.version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const sectionRegex = new RegExp(
@@ -272,6 +284,11 @@ test("CHANGELOG.md defines non-empty release notes for the active version and re
   );
 
   const releaseYml = readUtf8(".github/workflows/release.yml");
+  assert.match(
+    releaseYml,
+    /^\s*node-version:\s*"26\.\d+\.\d+"/m,
+    "release.yml must pin Active LTS Node.js 26.x",
+  );
   assert.ok(
     releaseYml.includes("CHANGELOG.md") &&
       releaseYml.includes("CoGravity-Release-Notes") &&
