@@ -32,7 +32,7 @@ CoGravity/
 
 ## Local Verification Checklist (Windows)
 
-Prerequisites: **Windows 10/11 x64**, [Rust stable](https://rustup.rs/) (MSVC toolchain), and [Node.js 22+](https://nodejs.org/) (required for native TypeScript stripping in `npm test`).
+Prerequisites: **Windows 10/11 x64**, [Rust stable](https://rustup.rs/) (MSVC toolchain), and [Node.js 22.6.0+](https://nodejs.org/) (required for native TypeScript stripping in `npm test`).
 
 Before opening a pull request, please verify all checks pass cleanly on Windows:
 

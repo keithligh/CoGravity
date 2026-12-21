@@ -263,7 +263,7 @@ flowchart LR
 
 ## 在 Windows 本機編譯
 
-前置需求：[Rust](https://rustup.rs/)（MSVC 工具鏈）與 [Node.js 22+](https://nodejs.org/)。
+前置需求：[Rust](https://rustup.rs/)（MSVC 工具鏈）與 [Node.js 22.6.0+](https://nodejs.org/)。
 
 ```powershell
 # 1. 執行整個工作區 Rust 單元測試（cogravity-core + cogravity-app）

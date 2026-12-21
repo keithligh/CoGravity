@@ -252,7 +252,7 @@ Every Space lives transparently in `%USERPROFILE%\.cogravity\spaces\<space-id>\`
 
 ## Build Locally on Windows
 
-Prerequisites: [Rust](https://rustup.rs/) (MSVC toolchain) and [Node.js 22+](https://nodejs.org/).
+Prerequisites: [Rust](https://rustup.rs/) (MSVC toolchain) and [Node.js 22.6.0+](https://nodejs.org/).
 
 ```powershell
 # 1. Run full workspace Rust unit tests (cogravity-core + cogravity-app)
